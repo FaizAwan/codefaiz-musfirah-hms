@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Printable Report — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <!-- Report Controls (Hidden when printing) -->
+        <div class="card no-print">
+          <div class="card-header">
+            <h2 class="card-title">Report Builder</h2>
+            <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+          </div>
+          <div class="form-grid" id="reportControls">
+            <div class="form-group">
+              <label for="reportType">Report Type</label>
+              <select id="reportType">
+                <option value="hospital">Hospital Summary Report (All Totals)</option>
+                <option value="patient">Patient Medical &amp; Final Bill Statement</option>
+                <option value="bill">Specific Final Bill Invoice</option>
+              </select>
+            </div>
+            <div class="form-group" id="patientPickerWrap">
+              <label for="reportPatient">Select Patient</label>
+              <select id="reportPatient"></select>
+            </div>
+            <div class="form-group" id="billPickerWrap">
+              <label for="reportBill">Select Bill ID</label>
+              <select id="reportBill"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Printable Report Sheet -->
+        <section id="reportSheet" class="report-sheet"></section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('report.html', 'Printable Reports');
+    if (session) {
+      const typeEl = document.getElementById('reportType');
+      const patEl = document.getElementById('reportPatient');
+      const billEl = document.getElementById('reportBill');
+      const sheetEl = document.getElementById('reportSheet');
+
+      const patients = session.role === 'patient'
+        ? Store.getAll('patients').filter((p) => p.id === session.linkedPatientId)
+        : Store.getAll('patients');
+
+      const bills = session.role === 'patient'
+        ? Store.getAll('bills').filter((b) => b.patientId === session.linkedPatientId)
+        : Store.getAll('bills');
+
+      UI.populateSelect(patEl, patients, 'id', (p) => `${p.id} — ${p.name}`);
+      UI.populateSelect(billEl, bills, 'id', (b) => `${b.id} — ${Store.getPatientName(b.patientId)} ($${b.grandTotal.toFixed(2)})`);
+
+      if (session.role === 'patient') {
+        typeEl.innerHTML = `
+          <option value="patient">My Medical &amp; Final Bill Statement</option>
+          <option value="bill">My Specific Final Bill Invoice</option>
+        `;
+        patEl.value = session.linkedPatientId;
+        patEl.disabled = true;
+      }
+
+      // Support ?billId=... query parameter from Billing page
+      const params = new URLSearchParams(window.location.search);
+      const qBillId = params.get('billId');
+      if (qBillId && bills.some((b) => b.id === qBillId)) {
+        typeEl.value = 'bill';
+        billEl.value = qBillId;
+      } else if (patients.length) {
+        patEl.value = patients[0].id;
+      }
+      if (!billEl.value && bills.length) billEl.value = bills[0].id;
+
+      function renderReport() {
+        const mode = typeEl.value;
+        document.getElementById('patientPickerWrap').style.display = mode === 'patient' ? 'flex' : 'none';
+        document.getElementById('billPickerWrap').style.display = mode === 'bill' ? 'flex' : 'none';
+
+        const headerBanner = (title, subtitle) => `
+          <div class="report-banner">
+            <div style="display:flex;align-items:center;gap:14px;">
+              <div class="brand-icon" style="width:52px;height:52px;">
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Health Care Logo">
+                  <path d="M24 4L40 10V22C40 32.5 33.1 41.1 24 44C14.9 41.1 8 32.5 8 22V10L24 4Z" fill="#6a1b2e"/>
+                  <path d="M24 7.5L36.5 12.2V22C36.5 30.6 31 37.8 24 40.3C17 37.8 11.5 30.6 11.5 22V12.2L24 7.5Z" stroke="#fde1cc" stroke-width="1.5" stroke-opacity="0.45"/>
+                  <rect x="21" y="14" width="6" height="18" rx="1.8" fill="#fff1e6"/>
+                  <rect x="15" y="20" width="18" height="6" rx="1.8" fill="#fff1e6"/>
+                  <path d="M12.5 24H17.5L19.8 19.5L23.2 28.5L26 21.5L28 24H35.5" stroke="#f2aa7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div>
+                <h2>Health Care — Hospital Management System</h2>
+                <p style="color:var(--maroon-700);font-weight:600;">${UI.escapeHtml(title)}</p>
+                <small style="color:var(--text-muted);">${UI.escapeHtml(subtitle)}</small>
+              </div>
+            </div>
+            <div style="text-align:right;font-size:0.84rem;color:var(--text-muted);">
+              <div><strong>Generated:</strong> ${new Date().toLocaleDateString()}</div>
+              <div><strong>By:</strong> ${UI.escapeHtml(session.fullName)}</div>
+            </div>
+          </div>
+        `;
+
+        if (mode === 'hospital') {
+          const t = Store.getDashboardTotals(session);
+          const beds = Store.getAll('beds');
+          const admissions = Store.getAll('admissions').filter((a) => a.status === 'Admitted');
+          const allBills = Store.getAll('bills');
+
+          sheetEl.innerHTML = `
+            ${headerBanner('Hospital Executive Summary Report', 'All Departments, Bed Occupancy & Financial Totals')}
+            <div class="kpi-grid">
+              <div class="kpi-card"><div class="kpi-label">Patients</div><div class="kpi-value">${t.totalPatients}</div></div>
+              <div class="kpi-card peach-accent"><div class="kpi-label">Doctors</div><div class="kpi-value">${t.totalDoctors}</div></div>
+              <div class="kpi-card"><div class="kpi-label">Beds Occupied</div><div class="kpi-value">${t.occupiedBeds} / ${t.totalBeds}</div></div>
+              <div class="kpi-card peach-accent"><div class="kpi-label">OPD Visits</div><div class="kpi-value">${t.totalOpd}</div></div>
+              <div class="kpi-card"><div class="kpi-label">Lab Tests</div><div class="kpi-value">${t.totalLabTests}</div></div>
+              <div class="kpi-card peach-accent"><div class="kpi-label">Revenue Collected</div><div class="kpi-value">${UI.formatMoney(t.totalRevenue)}</div></div>
+            </div>
+
+            <h3 style="margin:18px 0 10px;">Active Bed Occupancy</h3>
+            <div class="table-responsive" style="margin-bottom:20px;">
+              <table>
+                <thead><tr><th>Bed</th><th>Ward</th><th>Status</th><th>Patient</th></tr></thead>
+                <tbody>
+                  ${beds.map((b) => `
+                    <tr>
+                      <td>${UI.escapeHtml(b.code)}</td>
+                      <td>${UI.escapeHtml(Store.getWardName(b.wardId))}</td>
+                      <td>${UI.escapeHtml(b.status)}</td>
+                      <td>${b.currentPatientId ? UI.escapeHtml(Store.getPatientName(b.currentPatientId)) : '—'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin:18px 0 10px;">Active Admissions (${admissions.length})</h3>
+            <div class="table-responsive" style="margin-bottom:20px;">
+              <table>
+                <thead><tr><th>Adm ID</th><th>Patient</th><th>Doctor</th><th>Bed</th><th>Admit Date</th></tr></thead>
+                <tbody>
+                  ${admissions.length ? admissions.map((a) => `
+                    <tr>
+                      <td>${UI.escapeHtml(a.id)}</td>
+                      <td>${UI.escapeHtml(Store.getPatientName(a.patientId))}</td>
+                      <td>${UI.escapeHtml(Store.getDoctorName(a.doctorId))}</td>
+                      <td>${UI.escapeHtml(Store.getBedCode(a.bedId))}</td>
+                      <td>${UI.escapeHtml(a.admitDate)}</td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="5">No active admissions.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin:18px 0 10px;">Billing Summary</h3>
+            <div class="table-responsive">
+              <table>
+                <thead><tr><th>Bill ID</th><th>Patient</th><th>Grand Total</th><th>Paid</th><th>Due</th><th>Status</th></tr></thead>
+                <tbody>
+                  ${allBills.map((b) => `
+                    <tr>
+                      <td>${UI.escapeHtml(b.id)}</td>
+                      <td>${UI.escapeHtml(Store.getPatientName(b.patientId))}</td>
+                      <td>${UI.formatMoney(b.grandTotal)}</td>
+                      <td>${UI.formatMoney(b.paidAmount)}</td>
+                      <td>${UI.formatMoney(b.balanceDue)}</td>
+                      <td>${UI.escapeHtml(b.status)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } else if (mode === 'patient') {
+          const pid = patEl.value;
+          const p = Store.findById('patients', pid);
+          if (!p) {
+            sheetEl.innerHTML = '<p>Please select a patient.</p>';
+            return;
+          }
+          const c = Store.calculatePatientCharges(pid);
+          const pBills = Store.getAll('bills').filter((b) => b.patientId === pid);
+
+          sheetEl.innerHTML = `
+            ${headerBanner('Patient Comprehensive Medical & Charge Statement', `Patient: ${p.name} (${p.id})`)}
+            <div class="two-col-grid" style="margin-bottom:18px;">
+              <div>
+                <strong>Age / Gender:</strong> ${UI.escapeHtml(p.age)} yrs · ${UI.escapeHtml(p.gender)}<br>
+                <strong>Blood Group:</strong> ${UI.escapeHtml(p.bloodGroup)}<br>
+                <strong>Phone:</strong> ${UI.escapeHtml(p.phone)}
+              </div>
+              <div>
+                <strong>Address:</strong> ${UI.escapeHtml(p.address)}<br>
+                <strong>Emergency Contact:</strong> ${UI.escapeHtml(p.emergencyContact)}
+              </div>
+            </div>
+
+            <div class="bill-breakdown-box">
+              <h3 style="margin-bottom:10px;">Accumulated Hospital Charges</h3>
+              <div class="bill-line"><span>OPD Consultations (${c.opdItems.length})</span><strong>${UI.formatMoney(c.opdTotal)}</strong></div>
+              <div class="bill-line"><span>Ward &amp; Bed Stay (${c.admissionItems.length})</span><strong>${UI.formatMoney(c.bedTotal)}</strong></div>
+              <div class="bill-line"><span>Laboratory Tests (${c.labItems.length})</span><strong>${UI.formatMoney(c.labTotal)}</strong></div>
+              <div class="bill-line"><span>Pharmacy Medicines (${c.pharmacyItems.length})</span><strong>${UI.formatMoney(c.pharmacyTotal)}</strong></div>
+              <div class="bill-line total"><span>Total Combined Charges</span><span>${UI.formatMoney(c.subtotal)}</span></div>
+            </div>
+
+            <h3 style="margin:18px 0 10px;">Generated Final Bills</h3>
+            <div class="table-responsive">
+              <table>
+                <thead><tr><th>Bill ID</th><th>Date</th><th>Grand Total</th><th>Paid</th><th>Balance Due</th><th>Status</th></tr></thead>
+                <tbody>
+                  ${pBills.length ? pBills.map((b) => `
+                    <tr>
+                      <td>${UI.escapeHtml(b.id)}</td>
+                      <td>${UI.escapeHtml(b.billDate)}</td>
+                      <td>${UI.formatMoney(b.grandTotal)}</td>
+                      <td>${UI.formatMoney(b.paidAmount)}</td>
+                      <td>${UI.formatMoney(b.balanceDue)}</td>
+                      <td>${UI.escapeHtml(b.status)}</td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="6">No finalized bills generated yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } else {
+          const bid = billEl.value;
+          const b = bills.find((x) => x.id === bid);
+          if (!b) {
+            sheetEl.innerHTML = '<p>Please select a bill invoice.</p>';
+            return;
+          }
+          const p = Store.findById('patients', b.patientId);
+          const listHtml = (items) => items && items.length
+            ? items.map((i) => `<tr><td>${UI.escapeHtml(i.label)}</td><td style="text-align:right;">${UI.formatMoney(i.amount)}</td></tr>`).join('')
+            : '<tr><td colspan="2" style="color:var(--text-muted);">None</td></tr>';
+
+          sheetEl.innerHTML = `
+            ${headerBanner(`Final Bill Invoice — ${b.id}`, `Bill Date: ${b.billDate} · Status: ${b.status}`)}
+            <p style="margin-bottom:16px;">
+              <strong>Billed To:</strong> ${UI.escapeHtml(p ? p.name : b.patientId)} (${UI.escapeHtml(b.patientId)}) ·
+              <strong>Phone:</strong> ${UI.escapeHtml(p ? p.phone : '—')}
+            </p>
+            <div class="table-responsive" style="margin-bottom:16px;">
+              <table>
+                <thead><tr><th>Charge Description</th><th style="text-align:right;">Amount</th></tr></thead>
+                <tbody>
+                  <tr><th colspan="2" style="background:var(--peach-100);color:var(--maroon-900);">1. OPD Consultations</th></tr>
+                  ${listHtml(b.breakdown?.opdItems)}
+                  <tr><th colspan="2" style="background:var(--peach-100);color:var(--maroon-900);">2. Ward &amp; Bed Charges</th></tr>
+                  ${listHtml(b.breakdown?.admissionItems)}
+                  <tr><th colspan="2" style="background:var(--peach-100);color:var(--maroon-900);">3. Laboratory Tests</th></tr>
+                  ${listHtml(b.breakdown?.labItems)}
+                  <tr><th colspan="2" style="background:var(--peach-100);color:var(--maroon-900);">4. Pharmacy &amp; Medicines</th></tr>
+                  ${listHtml(b.breakdown?.pharmacyItems)}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="bill-breakdown-box">
+              <div class="bill-line"><span>Extra / Procedure Charges</span><strong>+${UI.formatMoney(b.extraCharges)}</strong></div>
+              <div class="bill-line"><span>Discount</span><strong>-${UI.formatMoney(b.discount)}</strong></div>
+              <div class="bill-line total"><span>FINAL GRAND TOTAL</span><span>${UI.formatMoney(b.grandTotal)}</span></div>
+              <div class="bill-line"><span>Amount Paid</span><strong>${UI.formatMoney(b.paidAmount)}</strong></div>
+              <div class="bill-line" style="border:none;"><span>BALANCE DUE</span><strong style="color:var(--maroon-800);">${UI.formatMoney(b.balanceDue)}</strong></div>
+            </div>
+            ${b.notes ? `<p style="margin-top:10px;"><strong>Notes:</strong> ${UI.escapeHtml(b.notes)}</p>` : ''}
+          `;
+        }
+      }
+
+      typeEl.addEventListener('change', renderReport);
+      patEl.addEventListener('change', renderReport);
+      billEl.addEventListener('change', renderReport);
+      renderReport();
+    }
+  </script>
+</body>
+</html>

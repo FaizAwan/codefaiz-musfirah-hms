@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Final Bills &amp; Cashier — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <div class="mode-tabs no-print">
+          <button type="button" class="mode-tab active" data-tab="search">Search Final Bills</button>
+          <button type="button" class="mode-tab write-only" data-tab="add">Generate Final Bill</button>
+          <button type="button" class="mode-tab write-only" data-tab="edit">Edit / Collect Payment</button>
+          <button type="button" class="mode-tab write-only" data-tab="delete">Delete Bill</button>
+        </div>
+
+        <!-- SEARCH & BILLS TABLE -->
+        <section class="mode-panel active card" data-panel="search">
+          <div class="card-header">
+            <h2 class="card-title" id="listHeading">Final Bills (All Charges Included)</h2>
+            <button type="button" class="btn btn-peach btn-sm no-print" onclick="window.print()">Print Bills Summary</button>
+          </div>
+          <div class="search-bar no-print">
+            <input type="text" id="searchInput" placeholder="Search by Bill ID, patient name, or date..." />
+            <select id="statusFilter">
+              <option value="">All Payment Statuses</option>
+              <option value="Paid">Paid</option>
+              <option value="Partial">Partial</option>
+              <option value="Unpaid">Unpaid</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Bill ID</th>
+                  <th>Date</th>
+                  <th>Patient</th>
+                  <th>OPD</th>
+                  <th>Ward/Bed</th>
+                  <th>Lab</th>
+                  <th>Pharmacy</th>
+                  <th>Extra / Disc.</th>
+                  <th>Grand Total</th>
+                  <th>Paid / Due</th>
+                  <th>Status</th>
+                  <th class="no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="billsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- GENERATE FINAL BILL -->
+        <section class="mode-panel card write-only" data-panel="add">
+          <div class="card-header"><h2 class="card-title">Generate Final Bill (Auto-Adds Every Charge)</h2></div>
+          <div class="alert alert-info">
+            Select a patient below. The system automatically gathers <strong>OPD Fees + Ward/Bed Days + Lab Tests + Pharmacy Medicines</strong> into one Final Bill.
+          </div>
+          <form id="addBillForm">
+            <div class="form-grid">
+              <div class="form-group"><label for="addPatient">Select Patient *</label><select id="addPatient" required></select></div>
+              <div class="form-group"><label for="addDate">Bill Date *</label><input type="date" id="addDate" required /></div>
+              <div class="form-group"><label for="addExtra">Extra / Procedure Charges ($)</label><input type="number" id="addExtra" min="0" step="0.01" value="0" /></div>
+              <div class="form-group"><label for="addDiscount">Discount ($)</label><input type="number" id="addDiscount" min="0" step="0.01" value="0" /></div>
+              <div class="form-group"><label for="addPaid">Amount Paid Now ($)</label><input type="number" id="addPaid" min="0" step="0.01" value="0" /></div>
+              <div class="form-group"><label for="addNotes">Cashier Notes</label><input type="text" id="addNotes" placeholder="Payment method or remarks" /></div>
+            </div>
+
+            <div id="liveBreakdownBox" class="bill-breakdown-box">
+              <p style="color:var(--text-muted);">Choose a patient to preview every itemized hospital charge.</p>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Create Final Bill</button>
+          </form>
+        </section>
+
+        <!-- EDIT / COLLECT PAYMENT -->
+        <section class="mode-panel card write-only" data-panel="edit">
+          <div class="card-header"><h2 class="card-title">Edit Bill &amp; Collect Payment</h2></div>
+          <div class="form-group"><label for="editSelect">Select Final Bill</label><select id="editSelect"></select></div>
+          <form id="editBillForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-group"><label for="editPatientDisplay">Patient</label><input type="text" id="editPatientDisplay" readonly /></div>
+            <div class="form-group"><label for="editSubtotalDisplay">Auto-Summed Department Charges</label><input type="text" id="editSubtotalDisplay" readonly /></div>
+            <div class="form-group"><label for="editExtra">Extra Charges ($)</label><input type="number" id="editExtra" min="0" step="0.01" /></div>
+            <div class="form-group"><label for="editDiscount">Discount ($)</label><input type="number" id="editDiscount" min="0" step="0.01" /></div>
+            <div class="form-group"><label for="editPaid">Total Paid Amount ($)</label><input type="number" id="editPaid" min="0" step="0.01" /></div>
+            <div class="form-group"><label for="editNotes">Notes</label><input type="text" id="editNotes" /></div>
+            <div class="form-group full-width">
+              <label style="display:flex;align-items:center;gap:8px;font-weight:500;">
+                <input type="checkbox" id="recalcCheck" checked style="width:auto;" />
+                Recalculate all OPD, Bed, Lab &amp; Pharmacy charges from latest records
+              </label>
+            </div>
+            <div class="form-actions full-width">
+              <button type="submit" class="btn btn-primary">Update Final Bill</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- DELETE BILL -->
+        <section class="mode-panel card write-only" data-panel="delete">
+          <div class="card-header"><h2 class="card-title">Delete Bill</h2></div>
+          <div class="form-group"><label for="deleteSelect">Select Bill to Delete</label><select id="deleteSelect"></select></div>
+          <button type="button" id="confirmDeleteBtn" class="btn btn-danger">Delete Bill</button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('billing.html', 'Final Bills & Cashier');
+    if (session) {
+      const canEdit = Auth.canWrite('billing', session);
+      if (!canEdit) document.querySelectorAll('.write-only').forEach((el) => el.remove());
+      if (session.role === 'patient') document.getElementById('listHeading').textContent = 'My Final Bills';
+      UI.setupModeTabs('search');
+
+      function getVisibleBills() {
+        const all = Store.getAll('bills');
+        return session.role === 'patient' ? all.filter((b) => b.patientId === session.linkedPatientId) : all;
+      }
+
+      function renderLivePreview() {
+        const pid = document.getElementById('addPatient').value;
+        const box = document.getElementById('liveBreakdownBox');
+        if (!pid) {
+          box.innerHTML = '<p style="color:var(--text-muted);">Choose a patient to preview every itemized hospital charge.</p>';
+          return;
+        }
+        const c = Store.calculatePatientCharges(pid);
+        const extra = Math.max(0, Number(document.getElementById('addExtra').value) || 0);
+        const disc = Math.max(0, Number(document.getElementById('addDiscount').value) || 0);
+        const paid = Math.max(0, Number(document.getElementById('addPaid').value) || 0);
+        const grand = Math.max(0, c.subtotal + extra - disc);
+        const due = Math.max(0, grand - paid);
+
+        const renderItems = (items) => items.length
+          ? `<ul style="margin:4px 0 8px 18px;font-size:0.82rem;color:var(--text-muted);">${items.map((i) => `<li>${UI.escapeHtml(i.label)}: ${UI.formatMoney(i.amount)}</li>`).join('')}</ul>`
+          : '<div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:6px;">No charges recorded.</div>';
+
+        box.innerHTML = `
+          <h4 style="margin-bottom:10px;">Itemized Charge Summary for ${UI.escapeHtml(Store.getPatientName(pid))}</h4>
+          <div class="bill-line"><span>OPD Consultation Charges (${c.opdItems.length})</span><strong>${UI.formatMoney(c.opdTotal)}</strong></div>
+          ${renderItems(c.opdItems)}
+          <div class="bill-line"><span>Ward &amp; Bed Stay Charges (${c.admissionItems.length})</span><strong>${UI.formatMoney(c.bedTotal)}</strong></div>
+          ${renderItems(c.admissionItems)}
+          <div class="bill-line"><span>Laboratory Test Charges (${c.labItems.length})</span><strong>${UI.formatMoney(c.labTotal)}</strong></div>
+          ${renderItems(c.labItems)}
+          <div class="bill-line"><span>Pharmacy / Medicines (${c.pharmacyItems.length})</span><strong>${UI.formatMoney(c.pharmacyTotal)}</strong></div>
+          ${renderItems(c.pharmacyItems)}
+          <div class="bill-line"><span>Extra / Procedure Charges</span><strong>+${UI.formatMoney(extra)}</strong></div>
+          <div class="bill-line"><span>Discount</span><strong>-${UI.formatMoney(disc)}</strong></div>
+          <div class="bill-line total"><span>FINAL GRAND TOTAL</span><span>${UI.formatMoney(grand)}</span></div>
+          <div class="bill-line" style="border:none;"><span>Balance Due After Payment</span><strong>${UI.formatMoney(due)}</strong></div>
+        `;
+      }
+
+      function refreshDropdowns() {
+        if (!canEdit) return;
+        const patients = Store.getAll('patients');
+        const bills = Store.getAll('bills');
+        UI.populateSelect(document.getElementById('addPatient'), patients, 'id', (p) => `${p.id} — ${p.name}`);
+        UI.populateSelect(document.getElementById('editSelect'), bills, 'id', (b) => `${b.id} — ${Store.getPatientName(b.patientId)} ($${b.grandTotal.toFixed(2)})`);
+        UI.populateSelect(document.getElementById('deleteSelect'), bills, 'id', (b) => `${b.id} — ${Store.getPatientName(b.patientId)}`);
+        document.getElementById('addDate').value = Store.todayISO();
+      }
+
+      function fillEdit(id) {
+        const b = Store.findById('bills', id);
+        if (!b) return;
+        document.getElementById('editSelect').value = b.id;
+        document.getElementById('editId').value = b.id;
+        document.getElementById('editPatientDisplay').value = `${Store.getPatientName(b.patientId)} (${b.patientId})`;
+        const deptSum = b.opdTotal + b.bedTotal + b.labTotal + b.pharmacyTotal;
+        document.getElementById('editSubtotalDisplay').value = UI.formatMoney(deptSum);
+        document.getElementById('editExtra').value = b.extraCharges;
+        document.getElementById('editDiscount').value = b.discount;
+        document.getElementById('editPaid').value = b.paidAmount;
+        document.getElementById('editNotes').value = b.notes || '';
+      }
+
+      function renderTable() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const st = document.getElementById('statusFilter').value;
+        const rows = getVisibleBills().filter((b) => {
+          const pName = Store.getPatientName(b.patientId);
+          const txt = [b.id, b.billDate, pName, b.status].join(' ').toLowerCase().includes(q);
+          const sOk = !st || b.status === st;
+          return txt && sOk;
+        });
+
+        const tbody = document.getElementById('billsTableBody');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="12">No bills found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map((b) => `
+          <tr>
+            <td><strong>${UI.escapeHtml(b.id)}</strong></td>
+            <td>${UI.escapeHtml(b.billDate)}</td>
+            <td>${UI.escapeHtml(Store.getPatientName(b.patientId))}</td>
+            <td>${UI.formatMoney(b.opdTotal)}</td>
+            <td>${UI.formatMoney(b.bedTotal)}</td>
+            <td>${UI.formatMoney(b.labTotal)}</td>
+            <td>${UI.formatMoney(b.pharmacyTotal)}</td>
+            <td>+${UI.formatMoney(b.extraCharges)} / -${UI.formatMoney(b.discount)}</td>
+            <td><strong>${UI.formatMoney(b.grandTotal)}</strong></td>
+            <td>${UI.formatMoney(b.paidAmount)} / <span style="color:var(--maroon-800);font-weight:700;">${UI.formatMoney(b.balanceDue)}</span></td>
+            <td>${UI.statusBadge(b.status)}</td>
+            <td class="no-print">
+              <a href="report.html?billId=${encodeURIComponent(b.id)}" class="btn btn-outline btn-sm">Invoice</a>
+              ${canEdit ? `
+                <button type="button" class="btn btn-peach btn-sm" onclick="startEdit('${UI.escapeHtml(b.id)}')">Edit</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="startDelete('${UI.escapeHtml(b.id)}')">Delete</button>
+              ` : ''}
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      window.startEdit = (id) => { fillEdit(id); UI.activateTab('edit'); };
+      window.startDelete = (id) => { document.getElementById('deleteSelect').value = id; UI.activateTab('delete'); };
+
+      document.getElementById('searchInput').addEventListener('input', renderTable);
+      document.getElementById('statusFilter').addEventListener('change', renderTable);
+
+      if (canEdit) {
+        ['addPatient', 'addExtra', 'addDiscount', 'addPaid'].forEach((id) => {
+          document.getElementById(id).addEventListener('input', renderLivePreview);
+          document.getElementById(id).addEventListener('change', renderLivePreview);
+        });
+        document.getElementById('editSelect').addEventListener('change', (e) => fillEdit(e.target.value));
+
+        document.getElementById('addBillForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const created = Store.createBill({
+            patientId: document.getElementById('addPatient').value,
+            billDate: document.getElementById('addDate').value,
+            extraCharges: document.getElementById('addExtra').value,
+            discount: document.getElementById('addDiscount').value,
+            paidAmount: document.getElementById('addPaid').value,
+            notes: document.getElementById('addNotes').value
+          });
+          e.target.reset();
+          refreshDropdowns();
+          renderLivePreview();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast(`Final Bill ${created.id} created (Total: ${UI.formatMoney(created.grandTotal)}).`);
+        });
+
+        document.getElementById('editBillForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('editId').value;
+          if (!id) return UI.toast('Select a bill first.', true);
+          Store.updateBill(id, {
+            extraCharges: document.getElementById('editExtra').value,
+            discount: document.getElementById('editDiscount').value,
+            paidAmount: document.getElementById('editPaid').value,
+            notes: document.getElementById('editNotes').value,
+            recalculate: document.getElementById('recalcCheck').checked
+          });
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('Final bill updated.');
+        });
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+          const id = document.getElementById('deleteSelect').value;
+          if (!id) return UI.toast('Select a bill to delete.', true);
+          Store.deleteBill(id);
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('Bill deleted.');
+        });
+      }
+
+      refreshDropdowns();
+      renderTable();
+    }
+  </script>
+</body>
+</html>

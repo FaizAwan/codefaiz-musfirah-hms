@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab Tests — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <div class="mode-tabs no-print">
+          <button type="button" class="mode-tab active" data-tab="search">Search Lab Tests</button>
+          <button type="button" class="mode-tab write-only" data-tab="add">Add Lab Test</button>
+          <button type="button" class="mode-tab write-only" data-tab="edit">Edit / Enter Results</button>
+          <button type="button" class="mode-tab write-only" data-tab="delete">Delete Lab Test</button>
+        </div>
+
+        <section class="mode-panel active card" data-panel="search">
+          <div class="card-header">
+            <h2 class="card-title" id="listHeading">Laboratory Tests</h2>
+            <button type="button" class="btn btn-peach btn-sm no-print" onclick="window.print()">Print Lab Report</button>
+          </div>
+          <div class="search-bar no-print">
+            <input type="text" id="searchInput" placeholder="Search by Lab ID, patient, doctor, test name, or result..." />
+            <select id="statusFilter">
+              <option value="">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Completed">Completed</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Lab ID</th>
+                  <th>Order Date</th>
+                  <th>Patient</th>
+                  <th>Ordered By</th>
+                  <th>Test Name</th>
+                  <th>Result</th>
+                  <th>Fee</th>
+                  <th>Status</th>
+                  <th class="write-only no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="labTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="mode-panel card write-only" data-panel="add">
+          <div class="card-header"><h2 class="card-title">Order New Lab Test</h2></div>
+          <form id="addLabForm" class="form-grid">
+            <div class="form-group"><label for="addPatient">Patient *</label><select id="addPatient" required></select></div>
+            <div class="form-group"><label for="addDoctor">Ordering Doctor *</label><select id="addDoctor" required></select></div>
+            <div class="form-group"><label for="addTestName">Test Name *</label><input type="text" id="addTestName" placeholder="e.g. Complete Blood Count (CBC)" required /></div>
+            <div class="form-group"><label for="addDate">Order Date *</label><input type="date" id="addDate" required /></div>
+            <div class="form-group"><label for="addFee">Test Fee ($) *</label><input type="number" id="addFee" min="0" step="0.01" required /></div>
+            <div class="form-group">
+              <label for="addStatus">Status</label>
+              <select id="addStatus"><option value="Pending">Pending</option><option value="Completed">Completed</option></select>
+            </div>
+            <div class="form-group full-width"><label for="addResult">Result / Sample Notes</label><input type="text" id="addResult" placeholder="Pending sample analysis" /></div>
+            <div class="form-actions full-width"><button type="submit" class="btn btn-primary">Save Lab Order</button></div>
+          </form>
+        </section>
+
+        <section class="mode-panel card write-only" data-panel="edit">
+          <div class="card-header"><h2 class="card-title">Edit Lab Test &amp; Results</h2></div>
+          <div class="form-group"><label for="editSelect">Select Lab Test</label><select id="editSelect"></select></div>
+          <form id="editLabForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-group"><label for="editPatient">Patient *</label><select id="editPatient" required></select></div>
+            <div class="form-group"><label for="editDoctor">Doctor *</label><select id="editDoctor" required></select></div>
+            <div class="form-group"><label for="editTestName">Test Name *</label><input type="text" id="editTestName" required /></div>
+            <div class="form-group"><label for="editDate">Order Date *</label><input type="date" id="editDate" required /></div>
+            <div class="form-group"><label for="editFee">Test Fee ($) *</label><input type="number" id="editFee" min="0" step="0.01" required /></div>
+            <div class="form-group">
+              <label for="editStatus">Status</label>
+              <select id="editStatus"><option value="Pending">Pending</option><option value="Completed">Completed</option><option value="Cancelled">Cancelled</option></select>
+            </div>
+            <div class="form-group full-width"><label for="editResult">Lab Result *</label><textarea id="editResult" rows="2" required></textarea></div>
+            <div class="form-actions full-width"><button type="submit" class="btn btn-primary">Update Lab Test</button></div>
+          </form>
+        </section>
+
+        <section class="mode-panel card write-only" data-panel="delete">
+          <div class="card-header"><h2 class="card-title">Delete Lab Test</h2></div>
+          <div class="form-group"><label for="deleteSelect">Select Lab Test</label><select id="deleteSelect"></select></div>
+          <button type="button" id="confirmDeleteBtn" class="btn btn-danger">Delete Lab Test</button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('lab.html', 'Laboratory Tests');
+    if (session) {
+      const canEdit = Auth.canWrite('lab', session);
+      if (!canEdit) document.querySelectorAll('.write-only').forEach((el) => el.remove());
+      if (session.role === 'patient') document.getElementById('listHeading').textContent = 'My Lab Reports';
+      UI.setupModeTabs('search');
+
+      function getVisibleTests() {
+        const all = Store.getAll('labTests');
+        return session.role === 'patient' ? all.filter((t) => t.patientId === session.linkedPatientId) : all;
+      }
+
+      function refreshDropdowns() {
+        if (!canEdit) return;
+        const patients = Store.getAll('patients');
+        const doctors = Store.getAll('doctors');
+        const tests = Store.getAll('labTests');
+
+        UI.populateSelect(document.getElementById('addPatient'), patients, 'id', (p) => `${p.id} — ${p.name}`);
+        UI.populateSelect(document.getElementById('editPatient'), patients, 'id', (p) => `${p.id} — ${p.name}`);
+        UI.populateSelect(document.getElementById('addDoctor'), doctors, 'id', (d) => d.name);
+        UI.populateSelect(document.getElementById('editDoctor'), doctors, 'id', (d) => d.name);
+        UI.populateSelect(document.getElementById('editSelect'), tests, 'id', (t) => `${t.id} — ${t.testName} (${Store.getPatientName(t.patientId)})`);
+        UI.populateSelect(document.getElementById('deleteSelect'), tests, 'id', (t) => `${t.id} — ${t.testName} (${Store.getPatientName(t.patientId)})`);
+        document.getElementById('addDate').value = Store.todayISO();
+      }
+
+      function fillEdit(id) {
+        const t = Store.findById('labTests', id);
+        if (!t) return;
+        document.getElementById('editSelect').value = t.id;
+        document.getElementById('editId').value = t.id;
+        document.getElementById('editPatient').value = t.patientId;
+        document.getElementById('editDoctor').value = t.doctorId;
+        document.getElementById('editTestName').value = t.testName;
+        document.getElementById('editDate').value = t.orderDate;
+        document.getElementById('editFee').value = t.fee;
+        document.getElementById('editStatus').value = t.status;
+        document.getElementById('editResult').value = t.result;
+      }
+
+      function renderTable() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const st = document.getElementById('statusFilter').value;
+        const rows = getVisibleTests().filter((t) => {
+          const txt = [t.id, t.testName, t.result, Store.getPatientName(t.patientId), Store.getDoctorName(t.doctorId)].join(' ').toLowerCase().includes(q);
+          const sOk = !st || t.status === st;
+          return txt && sOk;
+        });
+
+        const tbody = document.getElementById('labTableBody');
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="${canEdit ? 9 : 8}">No lab tests found.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map((t) => `
+          <tr>
+            <td><strong>${UI.escapeHtml(t.id)}</strong></td>
+            <td>${UI.escapeHtml(t.orderDate)}</td>
+            <td>${UI.escapeHtml(Store.getPatientName(t.patientId))}</td>
+            <td>${UI.escapeHtml(Store.getDoctorName(t.doctorId))}</td>
+            <td><strong>${UI.escapeHtml(t.testName)}</strong></td>
+            <td>${UI.escapeHtml(t.result)}</td>
+            <td>${UI.formatMoney(t.fee)}</td>
+            <td>${UI.statusBadge(t.status)}</td>
+            ${canEdit ? `
+              <td class="no-print">
+                <button type="button" class="btn btn-peach btn-sm" onclick="startEdit('${UI.escapeHtml(t.id)}')">Edit</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="startDelete('${UI.escapeHtml(t.id)}')">Delete</button>
+              </td>
+            ` : ''}
+          </tr>
+        `).join('');
+      }
+
+      window.startEdit = (id) => { fillEdit(id); UI.activateTab('edit'); };
+      window.startDelete = (id) => { document.getElementById('deleteSelect').value = id; UI.activateTab('delete'); };
+
+      document.getElementById('searchInput').addEventListener('input', renderTable);
+      document.getElementById('statusFilter').addEventListener('change', renderTable);
+
+      if (canEdit) {
+        document.getElementById('editSelect').addEventListener('change', (e) => fillEdit(e.target.value));
+
+        document.getElementById('addLabForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          Store.addLabTest({
+            patientId: document.getElementById('addPatient').value,
+            doctorId: document.getElementById('addDoctor').value,
+            testName: document.getElementById('addTestName').value,
+            orderDate: document.getElementById('addDate').value,
+            fee: document.getElementById('addFee').value,
+            status: document.getElementById('addStatus').value,
+            result: document.getElementById('addResult').value
+          });
+          e.target.reset();
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('Lab test ordered.');
+        });
+
+        document.getElementById('editLabForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('editId').value;
+          if (!id) return UI.toast('Select a lab test first.', true);
+          Store.updateLabTest(id, {
+            patientId: document.getElementById('editPatient').value,
+            doctorId: document.getElementById('editDoctor').value,
+            testName: document.getElementById('editTestName').value,
+            orderDate: document.getElementById('editDate').value,
+            fee: document.getElementById('editFee').value,
+            status: document.getElementById('editStatus').value,
+            result: document.getElementById('editResult').value
+          });
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('Lab test updated.');
+        });
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+          const id = document.getElementById('deleteSelect').value;
+          if (!id) return UI.toast('Select a lab test to delete.', true);
+          Store.deleteLabTest(id);
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('Lab test deleted.');
+        });
+      }
+
+      refreshDropdowns();
+      renderTable();
+    }
+  </script>
+</body>
+</html>

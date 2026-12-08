@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patients — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <div id="modeTabs" class="mode-tabs no-print">
+          <button type="button" class="mode-tab active" data-tab="search">Search &amp; Directory</button>
+          <button type="button" class="mode-tab write-only" data-tab="add">Add Patient</button>
+          <button type="button" class="mode-tab write-only" data-tab="edit">Edit Patient</button>
+          <button type="button" class="mode-tab write-only" data-tab="delete">Delete Patient</button>
+        </div>
+
+        <!-- SEARCH & VIEW -->
+        <section class="mode-panel active card" data-panel="search">
+          <div class="card-header">
+            <h2 class="card-title" id="listHeading">Patients Directory</h2>
+            <button type="button" class="btn btn-peach btn-sm no-print" onclick="window.print()">Print Patients List</button>
+          </div>
+          <div class="search-bar no-print">
+            <input type="text" id="searchInput" placeholder="Search by ID, name, phone, or blood group..." />
+            <select id="genderFilter">
+              <option value="">All Genders</option>
+              <option value="Female">Female</option>
+              <option value="Male">Male</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Patient ID</th>
+                  <th>Full Name</th>
+                  <th>Age / Gender</th>
+                  <th>Blood Group</th>
+                  <th>Phone</th>
+                  <th>Address</th>
+                  <th class="write-only no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="patientsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ADD -->
+        <section class="mode-panel card write-only" data-panel="add">
+          <div class="card-header">
+            <h2 class="card-title">Add New Patient</h2>
+          </div>
+          <form id="addPatientForm" class="form-grid">
+            <div class="form-group">
+              <label for="addName">Full Name *</label>
+              <input type="text" id="addName" required />
+            </div>
+            <div class="form-group">
+              <label for="addAge">Age *</label>
+              <input type="number" id="addAge" min="0" max="120" required />
+            </div>
+            <div class="form-group">
+              <label for="addGender">Gender *</label>
+              <select id="addGender" required>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="addBlood">Blood Group *</label>
+              <select id="addBlood" required>
+                <option value="A+">A+</option><option value="A-">A-</option>
+                <option value="B+">B+</option><option value="B-">B-</option>
+                <option value="O+">O+</option><option value="O-">O-</option>
+                <option value="AB+">AB+</option><option value="AB-">AB-</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="addPhone">Phone Number *</label>
+              <input type="tel" id="addPhone" required />
+            </div>
+            <div class="form-group">
+              <label for="addEmergency">Emergency Contact *</label>
+              <input type="tel" id="addEmergency" required />
+            </div>
+            <div class="form-group full-width">
+              <label for="addAddress">Home Address *</label>
+              <input type="text" id="addAddress" required />
+            </div>
+            <div class="form-actions full-width">
+              <button type="submit" class="btn btn-primary">Save Patient</button>
+              <button type="reset" class="btn btn-outline">Clear</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- EDIT -->
+        <section class="mode-panel card write-only" data-panel="edit">
+          <div class="card-header">
+            <h2 class="card-title">Edit Patient Record</h2>
+          </div>
+          <div class="form-group">
+            <label for="editSelect">Select Patient to Edit</label>
+            <select id="editSelect"></select>
+          </div>
+          <form id="editPatientForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-group">
+              <label for="editName">Full Name *</label>
+              <input type="text" id="editName" required />
+            </div>
+            <div class="form-group">
+              <label for="editAge">Age *</label>
+              <input type="number" id="editAge" min="0" max="120" required />
+            </div>
+            <div class="form-group">
+              <label for="editGender">Gender *</label>
+              <select id="editGender" required>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="editBlood">Blood Group *</label>
+              <select id="editBlood" required>
+                <option value="A+">A+</option><option value="A-">A-</option>
+                <option value="B+">B+</option><option value="B-">B-</option>
+                <option value="O+">O+</option><option value="O-">O-</option>
+                <option value="AB+">AB+</option><option value="AB-">AB-</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="editPhone">Phone *</label>
+              <input type="tel" id="editPhone" required />
+            </div>
+            <div class="form-group">
+              <label for="editEmergency">Emergency Contact *</label>
+              <input type="tel" id="editEmergency" required />
+            </div>
+            <div class="form-group full-width">
+              <label for="editAddress">Address *</label>
+              <input type="text" id="editAddress" required />
+            </div>
+            <div class="form-actions full-width">
+              <button type="submit" class="btn btn-primary">Update Patient</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- DELETE -->
+        <section class="mode-panel card write-only" data-panel="delete">
+          <div class="card-header">
+            <h2 class="card-title">Delete Patient</h2>
+          </div>
+          <p style="color:var(--text-muted);margin-bottom:14px;">
+            Safety rule: Patients with an active hospital admission cannot be deleted until discharged.
+          </p>
+          <div class="form-group">
+            <label for="deleteSelect">Select Patient to Delete</label>
+            <select id="deleteSelect"></select>
+          </div>
+          <button type="button" id="confirmDeleteBtn" class="btn btn-danger">Permanently Delete Patient</button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('patients.html', 'Patients Management');
+    if (session) {
+      const canEdit = Auth.canWrite('patients', session);
+      if (!canEdit) {
+        document.querySelectorAll('.write-only').forEach((el) => el.remove());
+      }
+      if (session.role === 'patient') {
+        document.getElementById('listHeading').textContent = 'My Patient Profile';
+      }
+
+      UI.setupModeTabs('search');
+
+      function getVisiblePatients() {
+        const all = Store.getAll('patients');
+        if (session.role === 'patient') {
+          return all.filter((p) => p.id === session.linkedPatientId);
+        }
+        return all;
+      }
+
+      function refreshDropdowns() {
+        if (!canEdit) return;
+        const patients = Store.getAll('patients');
+        UI.populateSelect(document.getElementById('editSelect'), patients, 'id', (p) => `${p.id} — ${p.name}`);
+        UI.populateSelect(document.getElementById('deleteSelect'), patients, 'id', (p) => `${p.id} — ${p.name}`);
+      }
+
+      function fillEditForm(id) {
+        const p = Store.findById('patients', id);
+        if (!p) return;
+        document.getElementById('editSelect').value = p.id;
+        document.getElementById('editId').value = p.id;
+        document.getElementById('editName').value = p.name;
+        document.getElementById('editAge').value = p.age;
+        document.getElementById('editGender').value = p.gender;
+        document.getElementById('editBlood').value = p.bloodGroup;
+        document.getElementById('editPhone').value = p.phone;
+        document.getElementById('editEmergency').value = p.emergencyContact;
+        document.getElementById('editAddress').value = p.address;
+      }
+
+      function renderTable() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const gender = document.getElementById('genderFilter').value;
+        const rows = getVisiblePatients().filter((p) => {
+          const matchText = [p.id, p.name, p.phone, p.bloodGroup, p.address].join(' ').toLowerCase().includes(q);
+          const matchGender = !gender || p.gender === gender;
+          return matchText && matchGender;
+        });
+
+        const tbody = document.getElementById('patientsTableBody');
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="${canEdit ? 7 : 6}">No matching patients found.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = rows.map((p) => `
+          <tr>
+            <td><strong>${UI.escapeHtml(p.id)}</strong></td>
+            <td>${UI.escapeHtml(p.name)}</td>
+            <td>${UI.escapeHtml(p.age)} yrs · ${UI.escapeHtml(p.gender)}</td>
+            <td><span class="badge badge-peach">${UI.escapeHtml(p.bloodGroup)}</span></td>
+            <td>${UI.escapeHtml(p.phone)}</td>
+            <td>${UI.escapeHtml(p.address)}</td>
+            ${canEdit ? `
+              <td class="no-print">
+                <button type="button" class="btn btn-peach btn-sm" onclick="startEdit('${UI.escapeHtml(p.id)}')">Edit</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="startDelete('${UI.escapeHtml(p.id)}')">Delete</button>
+              </td>
+            ` : ''}
+          </tr>
+        `).join('');
+      }
+
+      window.startEdit = (id) => {
+        fillEditForm(id);
+        UI.activateTab('edit');
+      };
+
+      window.startDelete = (id) => {
+        document.getElementById('deleteSelect').value = id;
+        UI.activateTab('delete');
+      };
+
+      document.getElementById('searchInput').addEventListener('input', renderTable);
+      document.getElementById('genderFilter').addEventListener('change', renderTable);
+
+      if (canEdit) {
+        document.getElementById('editSelect').addEventListener('change', (e) => fillEditForm(e.target.value));
+
+        document.getElementById('addPatientForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const created = Store.addPatient({
+            name: document.getElementById('addName').value,
+            age: document.getElementById('addAge').value,
+            gender: document.getElementById('addGender').value,
+            bloodGroup: document.getElementById('addBlood').value,
+            phone: document.getElementById('addPhone').value,
+            emergencyContact: document.getElementById('addEmergency').value,
+            address: document.getElementById('addAddress').value
+          });
+          e.target.reset();
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast(`Patient ${created.name} (${created.id}) added.`);
+        });
+
+        document.getElementById('editPatientForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('editId').value;
+          if (!id) return UI.toast('Please select a patient first.', true);
+          Store.updatePatient(id, {
+            name: document.getElementById('editName').value,
+            age: document.getElementById('editAge').value,
+            gender: document.getElementById('editGender').value,
+            bloodGroup: document.getElementById('editBlood').value,
+            phone: document.getElementById('editPhone').value,
+            emergencyContact: document.getElementById('editEmergency').value,
+            address: document.getElementById('editAddress').value
+          });
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('Patient record updated.');
+        });
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+          const id = document.getElementById('deleteSelect').value;
+          if (!id) return UI.toast('Select a patient to delete.', true);
+          try {
+            Store.deletePatient(id);
+            refreshDropdowns();
+            renderTable();
+            UI.activateTab('search');
+            UI.toast('Patient deleted.');
+          } catch (err) {
+            UI.toast(err.message, true);
+          }
+        });
+      }
+
+      refreshDropdowns();
+      renderTable();
+    }
+  </script>
+</body>
+</html>

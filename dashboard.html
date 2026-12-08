@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <div id="welcomeBanner" class="alert alert-info"></div>
+
+        <!-- Totals KPI Grid -->
+        <section id="kpiGrid" class="kpi-grid"></section>
+
+        <!-- Role-Specific Quick Summary Panels -->
+        <section id="dashboardDetails" class="two-col-grid"></section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('dashboard.html', 'Dashboard & Totals');
+    if (session) {
+      const roleCfg = Auth.getRoleConfig(session.role);
+      const totals = Store.getDashboardTotals(session);
+
+      document.getElementById('welcomeBanner').innerHTML =
+        `Welcome, <strong>${UI.escapeHtml(session.fullName)}</strong> (${UI.escapeHtml(roleCfg.label)}). ` +
+        `Your navigation and totals are scoped specifically to your role.`;
+
+      const kpiEl = document.getElementById('kpiGrid');
+      const detailsEl = document.getElementById('dashboardDetails');
+
+      if (totals.isPatient) {
+        // Patient sees ONLY their own totals
+        kpiEl.innerHTML = `
+          <div class="kpi-card">
+            <div class="kpi-label">My OPD Visits</div>
+            <div class="kpi-value">${totals.opdCount}</div>
+            <div class="kpi-sub">Total consultations</div>
+          </div>
+          <div class="kpi-card peach-accent">
+            <div class="kpi-label">My Admissions</div>
+            <div class="kpi-value">${totals.admissionCount}</div>
+            <div class="kpi-sub">${totals.activeAdmission ? 'Currently Admitted' : 'No active admission'}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">My Lab Tests</div>
+            <div class="kpi-value">${totals.labCount}</div>
+            <div class="kpi-sub">${totals.pendingLabCount} pending</div>
+          </div>
+          <div class="kpi-card peach-accent">
+            <div class="kpi-label">Medicines Issued</div>
+            <div class="kpi-value">${totals.medicineCount}</div>
+            <div class="kpi-sub">Dispensed prescriptions</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Billed</div>
+            <div class="kpi-value">${UI.formatMoney(totals.totalBilled)}</div>
+            <div class="kpi-sub">Across ${totals.billCount} bill(s)</div>
+          </div>
+          <div class="kpi-card peach-accent">
+            <div class="kpi-label">Balance Due</div>
+            <div class="kpi-value">${UI.formatMoney(totals.totalDue)}</div>
+            <div class="kpi-sub"><a href="report.html">Print My Statement</a></div>
+          </div>
+        `;
+
+        const myOpd = Store.getAll('opd').filter((o) => o.patientId === session.linkedPatientId);
+        const myBills = Store.getAll('bills').filter((b) => b.patientId === session.linkedPatientId);
+
+        detailsEl.innerHTML = `
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">My Recent OPD Visits</h3>
+              <a href="opd.html" class="btn btn-peach btn-sm">View All</a>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead><tr><th>Date</th><th>Doctor</th><th>Diagnosis</th><th>Fee</th></tr></thead>
+                <tbody>
+                  ${myOpd.length ? myOpd.map((o) => `
+                    <tr>
+                      <td>${UI.escapeHtml(o.visitDate)}</td>
+                      <td>${UI.escapeHtml(Store.getDoctorName(o.doctorId))}</td>
+                      <td>${UI.escapeHtml(o.diagnosis)}</td>
+                      <td>${UI.formatMoney(o.consultationFee)}</td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="4">No OPD visits found.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">My Final Bills</h3>
+              <a href="billing.html" class="btn btn-primary btn-sm">View Bills</a>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead><tr><th>Bill ID</th><th>Date</th><th>Total</th><th>Due</th><th>Status</th></tr></thead>
+                <tbody>
+                  ${myBills.length ? myBills.map((b) => `
+                    <tr>
+                      <td>${UI.escapeHtml(b.id)}</td>
+                      <td>${UI.escapeHtml(b.billDate)}</td>
+                      <td>${UI.formatMoney(b.grandTotal)}</td>
+                      <td>${UI.formatMoney(b.balanceDue)}</td>
+                      <td>${UI.statusBadge(b.status)}</td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="5">No bills generated yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else {
+        // Staff / Admin KPI cards scoped by role visibility
+        const cards = [];
+
+        if (Auth.canAccessPage('patients.html', session)) {
+          cards.push(`
+            <div class="kpi-card">
+              <div class="kpi-label">Total Patients</div>
+              <div class="kpi-value">${totals.totalPatients}</div>
+              <div class="kpi-sub">Registered patients</div>
+            </div>
+          `);
+        }
+        if (Auth.canAccessPage('doctors.html', session)) {
+          cards.push(`
+            <div class="kpi-card peach-accent">
+              <div class="kpi-label">Total Doctors</div>
+              <div class="kpi-value">${totals.totalDoctors}</div>
+              <div class="kpi-sub">Active medical staff</div>
+            </div>
+          `);
+        }
+        if (Auth.canAccessPage('opd.html', session)) {
+          cards.push(`
+            <div class="kpi-card">
+              <div class="kpi-label">OPD Consultations</div>
+              <div class="kpi-value">${totals.totalOpd}</div>
+              <div class="kpi-sub">Outpatient visits</div>
+            </div>
+          `);
+        }
+        if (Auth.canAccessPage('wards-beds.html', session) || Auth.canAccessPage('admissions.html', session)) {
+          cards.push(`
+            <div class="kpi-card peach-accent">
+              <div class="kpi-label">Bed Occupancy</div>
+              <div class="kpi-value">${totals.occupiedBeds} / ${totals.totalBeds}</div>
+              <div class="kpi-sub">${totals.availableBeds} beds available · ${totals.totalWards} wards</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Active Admissions</div>
+              <div class="kpi-value">${totals.activeAdmissions}</div>
+              <div class="kpi-sub">1 bed = max 1 patient enforced</div>
+            </div>
+          `);
+        }
+        if (Auth.canAccessPage('lab.html', session)) {
+          cards.push(`
+            <div class="kpi-card peach-accent">
+              <div class="kpi-label">Lab Tests</div>
+              <div class="kpi-value">${totals.totalLabTests}</div>
+              <div class="kpi-sub">${totals.pendingLabTests} pending results</div>
+            </div>
+          `);
+        }
+        if (Auth.canAccessPage('pharmacy.html', session)) {
+          cards.push(`
+            <div class="kpi-card">
+              <div class="kpi-label">Medicines Stock</div>
+              <div class="kpi-value">${totals.totalMedicines}</div>
+              <div class="kpi-sub">${totals.lowStockMedicines} low stock (&le; 20)</div>
+            </div>
+          `);
+        }
+        if (Auth.canAccessPage('billing.html', session)) {
+          cards.push(`
+            <div class="kpi-card peach-accent">
+              <div class="kpi-label">Total Collected</div>
+              <div class="kpi-value">${UI.formatMoney(totals.totalRevenue)}</div>
+              <div class="kpi-sub">Pending dues: ${UI.formatMoney(totals.pendingDues)}</div>
+            </div>
+          `);
+        }
+
+        kpiEl.innerHTML = cards.join('');
+
+        // Build 2 relevant preview tables for the user's role
+        const blocks = [];
+
+        if (Auth.canAccessPage('admissions.html', session)) {
+          const activeAdm = Store.getAll('admissions').filter((a) => a.status === 'Admitted');
+          blocks.push(`
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Current In-Patients (Active Admissions)</h3>
+                <a href="admissions.html" class="btn btn-primary btn-sm">Manage Admissions</a>
+              </div>
+              <div class="table-responsive">
+                <table>
+                  <thead><tr><th>Patient</th><th>Ward</th><th>Bed</th><th>Admitted</th></tr></thead>
+                  <tbody>
+                    ${activeAdm.length ? activeAdm.map((a) => `
+                      <tr>
+                        <td>${UI.escapeHtml(Store.getPatientName(a.patientId))}</td>
+                        <td>${UI.escapeHtml(Store.getWardName(a.wardId))}</td>
+                        <td><span class="badge badge-peach">${UI.escapeHtml(Store.getBedCode(a.bedId))}</span></td>
+                        <td>${UI.escapeHtml(a.admitDate)}</td>
+                      </tr>
+                    `).join('') : '<tr><td colspan="4">No active admissions.</td></tr>'}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `);
+        }
+
+        if (Auth.canAccessPage('lab.html', session)) {
+          const pendingLabs = Store.getAll('labTests').filter((t) => t.status === 'Pending');
+          blocks.push(`
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Pending Lab Tests</h3>
+                <a href="lab.html" class="btn btn-peach btn-sm">Open Lab</a>
+              </div>
+              <div class="table-responsive">
+                <table>
+                  <thead><tr><th>Patient</th><th>Test</th><th>Order Date</th><th>Status</th></tr></thead>
+                  <tbody>
+                    ${pendingLabs.length ? pendingLabs.map((t) => `
+                      <tr>
+                        <td>${UI.escapeHtml(Store.getPatientName(t.patientId))}</td>
+                        <td>${UI.escapeHtml(t.testName)}</td>
+                        <td>${UI.escapeHtml(t.orderDate)}</td>
+                        <td>${UI.statusBadge(t.status)}</td>
+                      </tr>
+                    `).join('') : '<tr><td colspan="4">All lab tests completed!</td></tr>'}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `);
+        }
+
+        if (Auth.canAccessPage('pharmacy.html', session)) {
+          const meds = Store.getAll('medicines');
+          blocks.push(`
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Pharmacy Stock Watch</h3>
+                <a href="pharmacy.html" class="btn btn-peach btn-sm">Open Pharmacy</a>
+              </div>
+              <div class="table-responsive">
+                <table>
+                  <thead><tr><th>Medicine</th><th>Category</th><th>Stock</th><th>Price</th></tr></thead>
+                  <tbody>
+                    ${meds.map((m) => `
+                      <tr>
+                        <td>${UI.escapeHtml(m.name)}</td>
+                        <td>${UI.escapeHtml(m.category)}</td>
+                        <td>${m.stock <= 20 ? `<span class="badge badge-danger">${m.stock} Low</span>` : m.stock}</td>
+                        <td>${UI.formatMoney(m.unitPrice)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `);
+        }
+
+        if (Auth.canAccessPage('billing.html', session)) {
+          const bills = Store.getAll('bills');
+          blocks.push(`
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Recent Final Bills</h3>
+                <a href="billing.html" class="btn btn-primary btn-sm">Open Billing</a>
+              </div>
+              <div class="table-responsive">
+                <table>
+                  <thead><tr><th>Bill ID</th><th>Patient</th><th>Grand Total</th><th>Status</th></tr></thead>
+                  <tbody>
+                    ${bills.map((b) => `
+                      <tr>
+                        <td>${UI.escapeHtml(b.id)}</td>
+                        <td>${UI.escapeHtml(Store.getPatientName(b.patientId))}</td>
+                        <td>${UI.formatMoney(b.grandTotal)}</td>
+                        <td>${UI.statusBadge(b.status)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `);
+        }
+
+        detailsEl.innerHTML = blocks.join('');
+      }
+    }
+  </script>
+</body>
+</html>

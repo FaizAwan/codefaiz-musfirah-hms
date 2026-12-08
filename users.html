@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Users &amp; Passwords — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <div class="mode-tabs no-print">
+          <button type="button" class="mode-tab active" data-tab="search">Search Users</button>
+          <button type="button" class="mode-tab" data-tab="add">Add User</button>
+          <button type="button" class="mode-tab" data-tab="edit">Edit User / Reset Password</button>
+          <button type="button" class="mode-tab" data-tab="delete">Delete User</button>
+        </div>
+
+        <section class="mode-panel active card" data-panel="search">
+          <div class="card-header">
+            <h2 class="card-title">System Users &amp; Role Accounts</h2>
+            <span class="badge badge-peach">Passwords Stored as Salted SHA-256 Hashes</span>
+          </div>
+          <div class="search-bar no-print">
+            <input type="text" id="searchInput" placeholder="Search by username, full name, or role..." />
+            <select id="roleFilter">
+              <option value="">All Roles</option>
+              <option value="admin">Administrator</option>
+              <option value="doctor">Doctor</option>
+              <option value="nurse">Nurse</option>
+              <option value="lab">Lab Staff</option>
+              <option value="pharmacist">Pharmacist</option>
+              <option value="cashier">Cashier</option>
+              <option value="patient">Patient</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>User ID</th>
+                  <th>Username</th>
+                  <th>Full Name</th>
+                  <th>Role</th>
+                  <th>Linked Patient</th>
+                  <th>Password Hash (Masked)</th>
+                  <th>Status</th>
+                  <th class="no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="mode-panel card" data-panel="add">
+          <div class="card-header"><h2 class="card-title">Create New Role Account</h2></div>
+          <form id="addUserForm" class="form-grid">
+            <div class="form-group"><label for="addUsername">Username *</label><input type="text" id="addUsername" required /></div>
+            <div class="form-group"><label for="addFullName">Full Name *</label><input type="text" id="addFullName" required /></div>
+            <div class="form-group">
+              <label for="addRole">Role *</label>
+              <select id="addRole" required>
+                <option value="doctor">Doctor</option>
+                <option value="nurse">Nurse</option>
+                <option value="lab">Lab Staff</option>
+                <option value="pharmacist">Pharmacist</option>
+                <option value="cashier">Cashier</option>
+                <option value="patient">Patient</option>
+                <option value="admin">Administrator</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="addLinkedPatient">Linked Patient (Required if Role = Patient)</label>
+              <select id="addLinkedPatient"></select>
+            </div>
+            <div class="form-group">
+              <label for="addPassword">Password (min 6 chars) *</label>
+              <input type="password" id="addPassword" minlength="6" autocomplete="new-password" required />
+            </div>
+            <div class="form-group">
+              <label for="addActive">Account Status</label>
+              <select id="addActive"><option value="true">Active</option><option value="false">Inactive</option></select>
+            </div>
+            <div class="form-actions full-width"><button type="submit" class="btn btn-primary">Create Account</button></div>
+          </form>
+        </section>
+
+        <section class="mode-panel card" data-panel="edit">
+          <div class="card-header"><h2 class="card-title">Edit User or Reset Password</h2></div>
+          <div class="form-group"><label for="editSelect">Select User</label><select id="editSelect"></select></div>
+          <form id="editUserForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-group"><label for="editFullName">Full Name *</label><input type="text" id="editFullName" required /></div>
+            <div class="form-group">
+              <label for="editRole">Role *</label>
+              <select id="editRole" required>
+                <option value="admin">Administrator</option>
+                <option value="doctor">Doctor</option>
+                <option value="nurse">Nurse</option>
+                <option value="lab">Lab Staff</option>
+                <option value="pharmacist">Pharmacist</option>
+                <option value="cashier">Cashier</option>
+                <option value="patient">Patient</option>
+              </select>
+            </div>
+            <div class="form-group"><label for="editLinkedPatient">Linked Patient (For Patient Role)</label><select id="editLinkedPatient"></select></div>
+            <div class="form-group">
+              <label for="editActive">Account Status</label>
+              <select id="editActive"><option value="true">Active</option><option value="false">Inactive</option></select>
+            </div>
+            <div class="form-group full-width">
+              <label for="editPassword">New Password (leave blank to keep current password)</label>
+              <input type="password" id="editPassword" minlength="6" autocomplete="new-password" placeholder="Optional: enter new password to reset" />
+            </div>
+            <div class="form-actions full-width"><button type="submit" class="btn btn-primary">Update User</button></div>
+          </form>
+        </section>
+
+        <section class="mode-panel card" data-panel="delete">
+          <div class="card-header"><h2 class="card-title">Delete User Account</h2></div>
+          <div class="form-group"><label for="deleteSelect">Select User</label><select id="deleteSelect"></select></div>
+          <button type="button" id="confirmDeleteBtn" class="btn btn-danger">Delete User</button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('users.html', 'Users & Password Security');
+    if (session) {
+      UI.setupModeTabs('search');
+
+      function refreshDropdowns() {
+        const users = Auth.getUsers();
+        const patients = Store.getAll('patients');
+        UI.populateSelect(document.getElementById('addLinkedPatient'), patients, 'id', (p) => `${p.id} — ${p.name}`, '-- None (Staff) --');
+        UI.populateSelect(document.getElementById('editLinkedPatient'), patients, 'id', (p) => `${p.id} — ${p.name}`, '-- None (Staff) --');
+        UI.populateSelect(document.getElementById('editSelect'), users, 'id', (u) => `${u.username} — ${u.fullName} (${u.role})`);
+        UI.populateSelect(document.getElementById('deleteSelect'), users, 'id', (u) => `${u.username} — ${u.fullName}`);
+      }
+
+      function fillEdit(id) {
+        const u = Auth.getUsers().find((x) => x.id === id);
+        if (!u) return;
+        document.getElementById('editSelect').value = u.id;
+        document.getElementById('editId').value = u.id;
+        document.getElementById('editFullName').value = u.fullName;
+        document.getElementById('editRole').value = u.role;
+        document.getElementById('editLinkedPatient').value = u.linkedPatientId || '';
+        document.getElementById('editActive').value = u.active ? 'true' : 'false';
+        document.getElementById('editPassword').value = '';
+      }
+
+      function renderTable() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const r = document.getElementById('roleFilter').value;
+        const rows = Auth.getUsers().filter((u) => {
+          const txt = [u.id, u.username, u.fullName, u.role].join(' ').toLowerCase().includes(q);
+          const rOk = !r || u.role === r;
+          return txt && rOk;
+        });
+
+        document.getElementById('usersTableBody').innerHTML = rows.map((u) => `
+          <tr>
+            <td><strong>${UI.escapeHtml(u.id)}</strong></td>
+            <td>${UI.escapeHtml(u.username)}</td>
+            <td>${UI.escapeHtml(u.fullName)}</td>
+            <td><span class="badge badge-peach">${UI.escapeHtml(Auth.getRoleConfig(u.role)?.label || u.role)}</span></td>
+            <td>${u.linkedPatientId ? UI.escapeHtml(Store.getPatientName(u.linkedPatientId)) : '—'}</td>
+            <td><code>${UI.escapeHtml(u.passwordHash.slice(0, 10))}••••••••</code></td>
+            <td>${UI.statusBadge(u.active ? 'Active' : 'Inactive')}</td>
+            <td class="no-print">
+              <button type="button" class="btn btn-peach btn-sm" onclick="startEdit('${UI.escapeHtml(u.id)}')">Edit</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="startDelete('${UI.escapeHtml(u.id)}')">Delete</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      window.startEdit = (id) => { fillEdit(id); UI.activateTab('edit'); };
+      window.startDelete = (id) => { document.getElementById('deleteSelect').value = id; UI.activateTab('delete'); };
+
+      document.getElementById('searchInput').addEventListener('input', renderTable);
+      document.getElementById('roleFilter').addEventListener('change', renderTable);
+      document.getElementById('editSelect').addEventListener('change', (e) => fillEdit(e.target.value));
+
+      document.getElementById('addUserForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        try {
+          const role = document.getElementById('addRole').value;
+          const linkedPatientId = document.getElementById('addLinkedPatient').value;
+          if (role === 'patient' && !linkedPatientId) {
+            throw new Error('Please select a Linked Patient for a Patient login.');
+          }
+          Auth.createUser({
+            username: document.getElementById('addUsername').value,
+            fullName: document.getElementById('addFullName').value,
+            role,
+            linkedPatientId,
+            password: document.getElementById('addPassword').value,
+            active: document.getElementById('addActive').value === 'true'
+          });
+          e.target.reset();
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('User created with salted SHA-256 password hash.');
+        } catch (err) {
+          UI.toast(err.message, true);
+        }
+      });
+
+      document.getElementById('editUserForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('editId').value;
+        if (!id) return UI.toast('Select a user first.', true);
+        try {
+          Auth.updateUser(id, {
+            fullName: document.getElementById('editFullName').value,
+            role: document.getElementById('editRole').value,
+            linkedPatientId: document.getElementById('editLinkedPatient').value,
+            active: document.getElementById('editActive').value === 'true',
+            newPassword: document.getElementById('editPassword').value
+          });
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('User account updated.');
+        } catch (err) {
+          UI.toast(err.message, true);
+        }
+      });
+
+      document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+        const id = document.getElementById('deleteSelect').value;
+        if (!id) return UI.toast('Select a user to delete.', true);
+        try {
+          Auth.deleteUser(id, session.id);
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('User deleted.');
+        } catch (err) {
+          UI.toast(err.message, true);
+        }
+      });
+
+      refreshDropdowns();
+      renderTable();
+    }
+  </script>
+</body>
+</html>

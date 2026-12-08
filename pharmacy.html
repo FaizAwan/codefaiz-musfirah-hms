@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pharmacy &amp; Medicines — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <div class="mode-tabs no-print">
+          <button type="button" class="mode-tab active" data-tab="search">Search Medicines &amp; Dispenses</button>
+          <button type="button" class="mode-tab write-only" data-tab="add">Add / Dispense Medicine</button>
+          <button type="button" class="mode-tab write-only" data-tab="edit">Edit Medicine</button>
+          <button type="button" class="mode-tab write-only" data-tab="delete">Delete Medicine</button>
+        </div>
+
+        <!-- SEARCH -->
+        <section class="mode-panel active" data-panel="search">
+          <div class="card staff-only">
+            <div class="card-header">
+              <h2 class="card-title">Medicines Inventory</h2>
+              <button type="button" class="btn btn-peach btn-sm no-print" onclick="window.print()">Print Pharmacy Report</button>
+            </div>
+            <div class="search-bar no-print">
+              <input type="text" id="searchInput" placeholder="Search medicine name, ID, category, or patient..." />
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Med ID</th>
+                    <th>Medicine Name</th>
+                    <th>Category</th>
+                    <th>Stock</th>
+                    <th>Unit Price</th>
+                    <th>Expiry</th>
+                    <th class="write-only no-print">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="medicinesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title" id="dispenseHeading">Medicines Dispensed to Patients (Added to Final Bills)</h2>
+              <button type="button" class="btn btn-peach btn-sm no-print patient-only" onclick="window.print()">Print My Medicines</button>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Dispense ID</th>
+                    <th>Date</th>
+                    <th>Patient</th>
+                    <th>Medicine</th>
+                    <th>Qty</th>
+                    <th>Total Price</th>
+                    <th class="write-only no-print">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="dispensesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ADD MEDICINE / DISPENSE TO PATIENT -->
+        <section class="mode-panel write-only" data-panel="add">
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Add New Medicine to Stock</h2></div>
+              <form id="addMedicineForm">
+                <div class="form-group"><label for="medName">Medicine Name *</label><input type="text" id="medName" required /></div>
+                <div class="form-group"><label for="medCat">Category *</label><input type="text" id="medCat" placeholder="e.g. Antibiotic" required /></div>
+                <div class="form-group"><label for="medStock">Opening Stock *</label><input type="number" id="medStock" min="0" required /></div>
+                <div class="form-group"><label for="medPrice">Unit Price ($) *</label><input type="number" id="medPrice" min="0" step="0.01" required /></div>
+                <div class="form-group"><label for="medExpiry">Expiry Date *</label><input type="date" id="medExpiry" required /></div>
+                <button type="submit" class="btn btn-primary">Save Medicine</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Dispense Medicine to Patient</h2></div>
+              <p style="color:var(--text-muted);margin-bottom:12px;">
+                Dispensing deducts stock automatically and adds the charge to the patient's Final Bill.
+              </p>
+              <form id="dispenseForm">
+                <div class="form-group"><label for="dispPatient">Patient *</label><select id="dispPatient" required></select></div>
+                <div class="form-group"><label for="dispMed">Medicine *</label><select id="dispMed" required></select></div>
+                <div class="form-group"><label for="dispQty">Quantity *</label><input type="number" id="dispQty" min="1" value="1" required /></div>
+                <div class="form-group"><label for="dispDate">Date *</label><input type="date" id="dispDate" required /></div>
+                <button type="submit" class="btn btn-peach">Dispense &amp; Charge Patient</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- EDIT MEDICINE -->
+        <section class="mode-panel card write-only" data-panel="edit">
+          <div class="card-header"><h2 class="card-title">Edit Medicine Details</h2></div>
+          <div class="form-group"><label for="editSelect">Select Medicine</label><select id="editSelect"></select></div>
+          <form id="editMedicineForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-group"><label for="editName">Medicine Name *</label><input type="text" id="editName" required /></div>
+            <div class="form-group"><label for="editCat">Category *</label><input type="text" id="editCat" required /></div>
+            <div class="form-group"><label for="editStock">Stock *</label><input type="number" id="editStock" min="0" required /></div>
+            <div class="form-group"><label for="editPrice">Unit Price ($) *</label><input type="number" id="editPrice" min="0" step="0.01" required /></div>
+            <div class="form-group"><label for="editExpiry">Expiry Date *</label><input type="date" id="editExpiry" required /></div>
+            <div class="form-actions full-width"><button type="submit" class="btn btn-primary">Update Medicine</button></div>
+          </form>
+        </section>
+
+        <!-- DELETE MEDICINE -->
+        <section class="mode-panel card write-only" data-panel="delete">
+          <div class="card-header"><h2 class="card-title">Delete Medicine</h2></div>
+          <div class="form-group"><label for="deleteSelect">Select Medicine to Delete</label><select id="deleteSelect"></select></div>
+          <button type="button" id="confirmDeleteBtn" class="btn btn-danger">Delete Medicine</button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('pharmacy.html', 'Pharmacy & Medicines');
+    if (session) {
+      const canEdit = Auth.canWrite('pharmacy', session);
+      if (!canEdit) document.querySelectorAll('.write-only').forEach((el) => el.remove());
+
+      if (session.role === 'patient') {
+        document.querySelectorAll('.staff-only').forEach((el) => el.remove());
+        document.getElementById('dispenseHeading').textContent = 'My Dispensed Medicines';
+      } else {
+        document.querySelectorAll('.patient-only').forEach((el) => el.remove());
+      }
+
+      UI.setupModeTabs('search');
+
+      function refreshDropdowns() {
+        if (!canEdit) return;
+        const meds = Store.getAll('medicines');
+        const patients = Store.getAll('patients');
+        UI.populateSelect(document.getElementById('dispPatient'), patients, 'id', (p) => `${p.id} — ${p.name}`);
+        UI.populateSelect(document.getElementById('dispMed'), meds, 'id', (m) => `${m.name} (Stock: ${m.stock}, $${m.unitPrice})`);
+        UI.populateSelect(document.getElementById('editSelect'), meds, 'id', (m) => `${m.id} — ${m.name}`);
+        UI.populateSelect(document.getElementById('deleteSelect'), meds, 'id', (m) => `${m.id} — ${m.name}`);
+        document.getElementById('dispDate').value = Store.todayISO();
+      }
+
+      function fillEdit(id) {
+        const m = Store.findById('medicines', id);
+        if (!m) return;
+        document.getElementById('editSelect').value = m.id;
+        document.getElementById('editId').value = m.id;
+        document.getElementById('editName').value = m.name;
+        document.getElementById('editCat').value = m.category;
+        document.getElementById('editStock').value = m.stock;
+        document.getElementById('editPrice').value = m.unitPrice;
+        document.getElementById('editExpiry').value = m.expiryDate;
+      }
+
+      function renderTables() {
+        const searchEl = document.getElementById('searchInput');
+        const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+        if (session.role !== 'patient') {
+          const meds = Store.getAll('medicines').filter((m) => [m.id, m.name, m.category].join(' ').toLowerCase().includes(q));
+          const medBody = document.getElementById('medicinesTableBody');
+          medBody.innerHTML = meds.length ? meds.map((m) => `
+            <tr>
+              <td><strong>${UI.escapeHtml(m.id)}</strong></td>
+              <td>${UI.escapeHtml(m.name)}</td>
+              <td>${UI.escapeHtml(m.category)}</td>
+              <td>${m.stock <= 20 ? `<span class="badge badge-danger">${m.stock} Low</span>` : m.stock}</td>
+              <td>${UI.formatMoney(m.unitPrice)}</td>
+              <td>${UI.escapeHtml(m.expiryDate)}</td>
+              ${canEdit ? `
+                <td class="no-print">
+                  <button type="button" class="btn btn-peach btn-sm" onclick="startEdit('${UI.escapeHtml(m.id)}')">Edit</button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="startDelete('${UI.escapeHtml(m.id)}')">Delete</button>
+                </td>
+              ` : ''}
+            </tr>
+          `).join('') : `<tr><td colspan="${canEdit ? 7 : 6}">No medicines found.</td></tr>`;
+        }
+
+        const allDisp = Store.getAll('dispenses');
+        const visibleDisp = session.role === 'patient'
+          ? allDisp.filter((d) => d.patientId === session.linkedPatientId)
+          : allDisp.filter((d) => [d.id, d.medicineName, Store.getPatientName(d.patientId)].join(' ').toLowerCase().includes(q));
+
+        const dispBody = document.getElementById('dispensesTableBody');
+        dispBody.innerHTML = visibleDisp.length ? visibleDisp.map((d) => `
+          <tr>
+            <td><strong>${UI.escapeHtml(d.id)}</strong></td>
+            <td>${UI.escapeHtml(d.dispenseDate)}</td>
+            <td>${UI.escapeHtml(Store.getPatientName(d.patientId))}</td>
+            <td>${UI.escapeHtml(d.medicineName)}</td>
+            <td>${d.quantity}</td>
+            <td>${UI.formatMoney(d.totalPrice)}</td>
+            ${canEdit ? `
+              <td class="no-print">
+                <button type="button" class="btn btn-danger btn-sm" onclick="undoDispense('${UI.escapeHtml(d.id)}')">Delete</button>
+              </td>
+            ` : ''}
+          </tr>
+        `).join('') : `<tr><td colspan="${canEdit ? 7 : 6}">No dispensed medicine records found.</td></tr>`;
+      }
+
+      window.startEdit = (id) => { fillEdit(id); UI.activateTab('edit'); };
+      window.startDelete = (id) => { document.getElementById('deleteSelect').value = id; UI.activateTab('delete'); };
+      window.undoDispense = (id) => {
+        Store.deleteDispense(id);
+        refreshDropdowns();
+        renderTables();
+        UI.toast('Dispense record removed and stock restored.');
+      };
+
+      const searchEl = document.getElementById('searchInput');
+      if (searchEl) searchEl.addEventListener('input', renderTables);
+
+      if (canEdit) {
+        document.getElementById('editSelect').addEventListener('change', (e) => fillEdit(e.target.value));
+
+        document.getElementById('addMedicineForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          Store.addMedicine({
+            name: document.getElementById('medName').value,
+            category: document.getElementById('medCat').value,
+            stock: document.getElementById('medStock').value,
+            unitPrice: document.getElementById('medPrice').value,
+            expiryDate: document.getElementById('medExpiry').value
+          });
+          e.target.reset();
+          refreshDropdowns();
+          renderTables();
+          UI.activateTab('search');
+          UI.toast('Medicine added to inventory.');
+        });
+
+        document.getElementById('dispenseForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          try {
+            const rec = Store.dispenseMedicine({
+              patientId: document.getElementById('dispPatient').value,
+              medicineId: document.getElementById('dispMed').value,
+              quantity: document.getElementById('dispQty').value,
+              dispenseDate: document.getElementById('dispDate').value
+            });
+            e.target.reset();
+            refreshDropdowns();
+            renderTables();
+            UI.activateTab('search');
+            UI.toast(`Dispensed ${rec.medicineName} (${UI.formatMoney(rec.totalPrice)} added to patient charges).`);
+          } catch (err) {
+            UI.toast(err.message, true);
+          }
+        });
+
+        document.getElementById('editMedicineForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('editId').value;
+          if (!id) return UI.toast('Select a medicine first.', true);
+          Store.updateMedicine(id, {
+            name: document.getElementById('editName').value,
+            category: document.getElementById('editCat').value,
+            stock: document.getElementById('editStock').value,
+            unitPrice: document.getElementById('editPrice').value,
+            expiryDate: document.getElementById('editExpiry').value
+          });
+          refreshDropdowns();
+          renderTables();
+          UI.activateTab('search');
+          UI.toast('Medicine updated.');
+        });
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+          const id = document.getElementById('deleteSelect').value;
+          if (!id) return UI.toast('Select a medicine to delete.', true);
+          Store.deleteMedicine(id);
+          refreshDropdowns();
+          renderTables();
+          UI.activateTab('search');
+          UI.toast('Medicine deleted.');
+        });
+      }
+
+      refreshDropdowns();
+      renderTables();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admissions &amp; Discharge — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <div class="mode-tabs no-print">
+          <button type="button" class="mode-tab active" data-tab="search">Search Admissions</button>
+          <button type="button" class="mode-tab write-only" data-tab="add">Admit Patient (Add)</button>
+          <button type="button" class="mode-tab write-only" data-tab="edit">Edit / Discharge</button>
+          <button type="button" class="mode-tab write-only" data-tab="delete">Delete Admission</button>
+        </div>
+
+        <section class="mode-panel active card" data-panel="search">
+          <div class="card-header">
+            <h2 class="card-title" id="listHeading">Admissions &amp; Discharge Log</h2>
+            <button type="button" class="btn btn-peach btn-sm no-print" onclick="window.print()">Print Admissions</button>
+          </div>
+          <div class="search-bar no-print">
+            <input type="text" id="searchInput" placeholder="Search by admission ID, patient, doctor, ward, or bed..." />
+            <select id="statusFilter">
+              <option value="">All Statuses</option>
+              <option value="Admitted">Admitted</option>
+              <option value="Discharged">Discharged</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Adm ID</th>
+                  <th>Patient</th>
+                  <th>Doctor</th>
+                  <th>Ward / Bed</th>
+                  <th>Admit Date</th>
+                  <th>Discharge Date</th>
+                  <th>Est. Room Charge</th>
+                  <th>Status</th>
+                  <th class="write-only no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admissionsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ADMIT PATIENT -->
+        <section class="mode-panel card write-only" data-panel="add">
+          <div class="card-header">
+            <h2 class="card-title">Admit Patient to Bed</h2>
+          </div>
+          <div class="alert alert-info">
+            <strong>Bed Safety Rule:</strong> Only <strong>Available</strong> beds can be assigned. Occupied beds are locked so one bed never holds two patients.
+          </div>
+          <form id="admitForm" class="form-grid">
+            <div class="form-group"><label for="addPatient">Patient *</label><select id="addPatient" required></select></div>
+            <div class="form-group"><label for="addDoctor">Attending Doctor *</label><select id="addDoctor" required></select></div>
+            <div class="form-group"><label for="addBed">Select Available Bed *</label><select id="addBed" required></select></div>
+            <div class="form-group"><label for="addDate">Admit Date *</label><input type="date" id="addDate" required /></div>
+            <div class="form-group full-width"><label for="addReason">Reason for Admission *</label><input type="text" id="addReason" required /></div>
+            <div class="form-group full-width"><label for="addNotes">Clinical Notes</label><textarea id="addNotes" rows="2"></textarea></div>
+            <div class="form-actions full-width"><button type="submit" class="btn btn-primary">Admit Patient &amp; Lock Bed</button></div>
+          </form>
+        </section>
+
+        <!-- EDIT / DISCHARGE -->
+        <section class="mode-panel card write-only" data-panel="edit">
+          <div class="card-header"><h2 class="card-title">Edit Admission or Discharge Patient</h2></div>
+          <div class="form-group"><label for="editSelect">Select Admission Record</label><select id="editSelect"></select></div>
+          <form id="editAdmForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-group"><label for="editPatient">Patient *</label><select id="editPatient" required></select></div>
+            <div class="form-group"><label for="editDoctor">Doctor *</label><select id="editDoctor" required></select></div>
+            <div class="form-group"><label for="editBed">Assigned Bed *</label><select id="editBed" required></select></div>
+            <div class="form-group"><label for="editAdmitDate">Admit Date *</label><input type="date" id="editAdmitDate" required /></div>
+            <div class="form-group">
+              <label for="editStatus">Status</label>
+              <select id="editStatus"><option value="Admitted">Admitted</option><option value="Discharged">Discharged</option></select>
+            </div>
+            <div class="form-group"><label for="editDischargeDate">Discharge Date (auto-filled when discharged)</label><input type="date" id="editDischargeDate" /></div>
+            <div class="form-group full-width"><label for="editReason">Reason *</label><input type="text" id="editReason" required /></div>
+            <div class="form-group full-width"><label for="editNotes">Notes</label><textarea id="editNotes" rows="2"></textarea></div>
+            <div class="form-actions full-width">
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+              <button type="button" id="quickDischargeBtn" class="btn btn-peach">Discharge Now &amp; Free Bed</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- DELETE -->
+        <section class="mode-panel card write-only" data-panel="delete">
+          <div class="card-header"><h2 class="card-title">Delete Admission Record</h2></div>
+          <p style="color:var(--text-muted);margin-bottom:12px;">If an active admission is deleted, its occupied bed is automatically released.</p>
+          <div class="form-group"><label for="deleteSelect">Select Admission</label><select id="deleteSelect"></select></div>
+          <button type="button" id="confirmDeleteBtn" class="btn btn-danger">Delete Admission</button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('admissions.html', 'Admissions & Discharge');
+    if (session) {
+      const canEdit = Auth.canWrite('admissions', session);
+      if (!canEdit) document.querySelectorAll('.write-only').forEach((el) => el.remove());
+      if (session.role === 'patient') document.getElementById('listHeading').textContent = 'My Hospital Admissions';
+      UI.setupModeTabs('search');
+
+      function getVisibleAdmissions() {
+        const all = Store.getAll('admissions');
+        return session.role === 'patient' ? all.filter((a) => a.patientId === session.linkedPatientId) : all;
+      }
+
+      function populateBedDropdown(selectEl, currentAdmissionId = null) {
+        const beds = Store.getAll('beds');
+        selectEl.innerHTML = '<option value="">-- Select Bed --</option>' + beds.map((b) => {
+          const ward = Store.findById('wards', b.wardId);
+          const isOwnBed = currentAdmissionId && b.currentAdmissionId === currentAdmissionId;
+          const occupiedElsewhere = b.status === 'Occupied' && !isOwnBed;
+          const occLabel = occupiedElsewhere ? ` [OCCUPIED by ${Store.getPatientName(b.currentPatientId)}]` : ' [Available]';
+          return `<option value="${UI.escapeHtml(b.id)}" ${occupiedElsewhere ? 'disabled' : ''}>
+            ${UI.escapeHtml(b.code)} — ${UI.escapeHtml(ward ? ward.name : '')} ($${ward ? ward.dailyRate : 0}/day)${UI.escapeHtml(occLabel)}
+          </option>`;
+        }).join('');
+      }
+
+      function refreshDropdowns() {
+        if (!canEdit) return;
+        const patients = Store.getAll('patients');
+        const doctors = Store.getAll('doctors');
+        const admissions = Store.getAll('admissions');
+
+        UI.populateSelect(document.getElementById('addPatient'), patients, 'id', (p) => `${p.id} — ${p.name}`);
+        UI.populateSelect(document.getElementById('editPatient'), patients, 'id', (p) => `${p.id} — ${p.name}`);
+        UI.populateSelect(document.getElementById('addDoctor'), doctors, 'id', (d) => `${d.name} (${d.specialty})`);
+        UI.populateSelect(document.getElementById('editDoctor'), doctors, 'id', (d) => `${d.name} (${d.specialty})`);
+        UI.populateSelect(document.getElementById('editSelect'), admissions, 'id', (a) => `${a.id} — ${Store.getPatientName(a.patientId)} [${a.status}]`);
+        UI.populateSelect(document.getElementById('deleteSelect'), admissions, 'id', (a) => `${a.id} — ${Store.getPatientName(a.patientId)} [${a.status}]`);
+        populateBedDropdown(document.getElementById('addBed'));
+        populateBedDropdown(document.getElementById('editBed'));
+        document.getElementById('addDate').value = Store.todayISO();
+      }
+
+      function fillEdit(id) {
+        const a = Store.findById('admissions', id);
+        if (!a) return;
+        populateBedDropdown(document.getElementById('editBed'), a.id);
+        document.getElementById('editSelect').value = a.id;
+        document.getElementById('editId').value = a.id;
+        document.getElementById('editPatient').value = a.patientId;
+        document.getElementById('editDoctor').value = a.doctorId;
+        document.getElementById('editBed').value = a.bedId;
+        document.getElementById('editAdmitDate').value = a.admitDate;
+        document.getElementById('editStatus').value = a.status;
+        document.getElementById('editDischargeDate').value = a.dischargeDate || '';
+        document.getElementById('editReason').value = a.reason;
+        document.getElementById('editNotes').value = a.notes || '';
+      }
+
+      function renderTable() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const st = document.getElementById('statusFilter').value;
+        const rows = getVisibleAdmissions().filter((a) => {
+          const pName = Store.getPatientName(a.patientId);
+          const dName = Store.getDoctorName(a.doctorId);
+          const wName = Store.getWardName(a.wardId);
+          const bCode = Store.getBedCode(a.bedId);
+          const txt = [a.id, pName, dName, wName, bCode, a.reason].join(' ').toLowerCase().includes(q);
+          const sOk = !st || a.status === st;
+          return txt && sOk;
+        });
+
+        const tbody = document.getElementById('admissionsTableBody');
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="${canEdit ? 9 : 8}">No admissions found.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map((a) => {
+          const ward = Store.findById('wards', a.wardId);
+          const days = Store.diffDaysInclusive(a.admitDate, a.status === 'Discharged' ? a.dischargeDate : Store.todayISO());
+          const estCost = days * (ward ? ward.dailyRate : 0);
+          return `
+            <tr>
+              <td><strong>${UI.escapeHtml(a.id)}</strong></td>
+              <td>${UI.escapeHtml(Store.getPatientName(a.patientId))}</td>
+              <td>${UI.escapeHtml(Store.getDoctorName(a.doctorId))}</td>
+              <td>${UI.escapeHtml(Store.getWardName(a.wardId))}<br><span class="badge badge-peach">Bed ${UI.escapeHtml(Store.getBedCode(a.bedId))}</span></td>
+              <td>${UI.escapeHtml(a.admitDate)}</td>
+              <td>${a.dischargeDate ? UI.escapeHtml(a.dischargeDate) : '—'}</td>
+              <td>${UI.formatMoney(estCost)} <small style="color:var(--text-muted);">(${days}d)</small></td>
+              <td>${UI.statusBadge(a.status)}</td>
+              ${canEdit ? `
+                <td class="no-print">
+                  ${a.status === 'Admitted' ? `<button type="button" class="btn btn-primary btn-sm" onclick="dischargeRow('${UI.escapeHtml(a.id)}')">Discharge</button>` : ''}
+                  <button type="button" class="btn btn-peach btn-sm" onclick="startEdit('${UI.escapeHtml(a.id)}')">Edit</button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="startDelete('${UI.escapeHtml(a.id)}')">Delete</button>
+                </td>
+              ` : ''}
+            </tr>
+          `;
+        }).join('');
+      }
+
+      window.startEdit = (id) => { fillEdit(id); UI.activateTab('edit'); };
+      window.startDelete = (id) => { document.getElementById('deleteSelect').value = id; UI.activateTab('delete'); };
+      window.dischargeRow = (id) => {
+        try {
+          Store.dischargeAdmission(id, Store.todayISO());
+          refreshDropdowns();
+          renderTable();
+          UI.toast('Patient discharged and bed is now Available.');
+        } catch (err) {
+          UI.toast(err.message, true);
+        }
+      };
+
+      document.getElementById('searchInput').addEventListener('input', renderTable);
+      document.getElementById('statusFilter').addEventListener('change', renderTable);
+
+      if (canEdit) {
+        document.getElementById('editSelect').addEventListener('change', (e) => fillEdit(e.target.value));
+
+        document.getElementById('admitForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          try {
+            const adm = Store.admitPatient({
+              patientId: document.getElementById('addPatient').value,
+              doctorId: document.getElementById('addDoctor').value,
+              bedId: document.getElementById('addBed').value,
+              admitDate: document.getElementById('addDate').value,
+              reason: document.getElementById('addReason').value,
+              notes: document.getElementById('addNotes').value
+            });
+            e.target.reset();
+            refreshDropdowns();
+            renderTable();
+            UI.activateTab('search');
+            UI.toast(`Admitted (${adm.id}) and locked bed ${Store.getBedCode(adm.bedId)}.`);
+          } catch (err) {
+            UI.toast(err.message, true);
+          }
+        });
+
+        document.getElementById('editAdmForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('editId').value;
+          if (!id) return UI.toast('Select an admission first.', true);
+          try {
+            Store.updateAdmission(id, {
+              patientId: document.getElementById('editPatient').value,
+              doctorId: document.getElementById('editDoctor').value,
+              bedId: document.getElementById('editBed').value,
+              admitDate: document.getElementById('editAdmitDate').value,
+              status: document.getElementById('editStatus').value,
+              dischargeDate: document.getElementById('editDischargeDate').value,
+              reason: document.getElementById('editReason').value,
+              notes: document.getElementById('editNotes').value
+            });
+            refreshDropdowns();
+            renderTable();
+            UI.activateTab('search');
+            UI.toast('Admission updated.');
+          } catch (err) {
+            UI.toast(err.message, true);
+          }
+        });
+
+        document.getElementById('quickDischargeBtn').addEventListener('click', () => {
+          const id = document.getElementById('editId').value;
+          if (!id) return UI.toast('Select an admission first.', true);
+          window.dischargeRow(id);
+          UI.activateTab('search');
+        });
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+          const id = document.getElementById('deleteSelect').value;
+          if (!id) return UI.toast('Select an admission to delete.', true);
+          Store.deleteAdmission(id);
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('Admission record deleted.');
+        });
+      }
+
+      refreshDropdowns();
+      renderTable();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doctors — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <div class="mode-tabs no-print">
+          <button type="button" class="mode-tab active" data-tab="search">Search Doctors</button>
+          <button type="button" class="mode-tab write-only" data-tab="add">Add Doctor</button>
+          <button type="button" class="mode-tab write-only" data-tab="edit">Edit Doctor</button>
+          <button type="button" class="mode-tab write-only" data-tab="delete">Delete Doctor</button>
+        </div>
+
+        <section class="mode-panel active card" data-panel="search">
+          <div class="card-header">
+            <h2 class="card-title">Doctors Directory</h2>
+            <button type="button" class="btn btn-peach btn-sm no-print" onclick="window.print()">Print Doctors List</button>
+          </div>
+          <div class="search-bar no-print">
+            <input type="text" id="searchInput" placeholder="Search by ID, doctor name, specialty, or phone..." />
+            <select id="statusFilter">
+              <option value="">All Statuses</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Doctor ID</th>
+                  <th>Name</th>
+                  <th>Specialty</th>
+                  <th>Phone</th>
+                  <th>OPD Fee</th>
+                  <th>Status</th>
+                  <th class="write-only no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="doctorsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="mode-panel card write-only" data-panel="add">
+          <div class="card-header"><h2 class="card-title">Add New Doctor</h2></div>
+          <form id="addDoctorForm" class="form-grid">
+            <div class="form-group">
+              <label for="addName">Doctor Name *</label>
+              <input type="text" id="addName" placeholder="e.g. Dr. Ali Hassan" required />
+            </div>
+            <div class="form-group">
+              <label for="addSpecialty">Specialty *</label>
+              <input type="text" id="addSpecialty" placeholder="e.g. Pediatrics" required />
+            </div>
+            <div class="form-group">
+              <label for="addPhone">Phone *</label>
+              <input type="tel" id="addPhone" required />
+            </div>
+            <div class="form-group">
+              <label for="addFee">Consultation Fee ($) *</label>
+              <input type="number" id="addFee" min="0" step="0.01" required />
+            </div>
+            <div class="form-group">
+              <label for="addStatus">Status</label>
+              <select id="addStatus">
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
+            <div class="form-actions full-width">
+              <button type="submit" class="btn btn-primary">Save Doctor</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="mode-panel card write-only" data-panel="edit">
+          <div class="card-header"><h2 class="card-title">Edit Doctor</h2></div>
+          <div class="form-group">
+            <label for="editSelect">Select Doctor</label>
+            <select id="editSelect"></select>
+          </div>
+          <form id="editDoctorForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-group"><label for="editName">Doctor Name *</label><input type="text" id="editName" required /></div>
+            <div class="form-group"><label for="editSpecialty">Specialty *</label><input type="text" id="editSpecialty" required /></div>
+            <div class="form-group"><label for="editPhone">Phone *</label><input type="tel" id="editPhone" required /></div>
+            <div class="form-group"><label for="editFee">Consultation Fee ($) *</label><input type="number" id="editFee" min="0" step="0.01" required /></div>
+            <div class="form-group">
+              <label for="editStatus">Status</label>
+              <select id="editStatus"><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
+            </div>
+            <div class="form-actions full-width"><button type="submit" class="btn btn-primary">Update Doctor</button></div>
+          </form>
+        </section>
+
+        <section class="mode-panel card write-only" data-panel="delete">
+          <div class="card-header"><h2 class="card-title">Delete Doctor</h2></div>
+          <div class="form-group">
+            <label for="deleteSelect">Select Doctor to Delete</label>
+            <select id="deleteSelect"></select>
+          </div>
+          <button type="button" id="confirmDeleteBtn" class="btn btn-danger">Delete Doctor</button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('doctors.html', 'Doctors Management');
+    if (session) {
+      const canEdit = Auth.canWrite('doctors', session);
+      if (!canEdit) document.querySelectorAll('.write-only').forEach((el) => el.remove());
+      UI.setupModeTabs('search');
+
+      function refreshDropdowns() {
+        if (!canEdit) return;
+        const docs = Store.getAll('doctors');
+        UI.populateSelect(document.getElementById('editSelect'), docs, 'id', (d) => `${d.id} — ${d.name} (${d.specialty})`);
+        UI.populateSelect(document.getElementById('deleteSelect'), docs, 'id', (d) => `${d.id} — ${d.name}`);
+      }
+
+      function fillEdit(id) {
+        const d = Store.findById('doctors', id);
+        if (!d) return;
+        document.getElementById('editSelect').value = d.id;
+        document.getElementById('editId').value = d.id;
+        document.getElementById('editName').value = d.name;
+        document.getElementById('editSpecialty').value = d.specialty;
+        document.getElementById('editPhone').value = d.phone;
+        document.getElementById('editFee').value = d.consultationFee;
+        document.getElementById('editStatus').value = d.status;
+      }
+
+      function renderTable() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const st = document.getElementById('statusFilter').value;
+        const rows = Store.getAll('doctors').filter((d) => {
+          const txt = [d.id, d.name, d.specialty, d.phone].join(' ').toLowerCase().includes(q);
+          const sOk = !st || d.status === st;
+          return txt && sOk;
+        });
+
+        const tbody = document.getElementById('doctorsTableBody');
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="${canEdit ? 7 : 6}">No matching doctors found.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map((d) => `
+          <tr>
+            <td><strong>${UI.escapeHtml(d.id)}</strong></td>
+            <td>${UI.escapeHtml(d.name)}</td>
+            <td>${UI.escapeHtml(d.specialty)}</td>
+            <td>${UI.escapeHtml(d.phone)}</td>
+            <td>${UI.formatMoney(d.consultationFee)}</td>
+            <td>${UI.statusBadge(d.status)}</td>
+            ${canEdit ? `
+              <td class="no-print">
+                <button type="button" class="btn btn-peach btn-sm" onclick="startEdit('${UI.escapeHtml(d.id)}')">Edit</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="startDelete('${UI.escapeHtml(d.id)}')">Delete</button>
+              </td>
+            ` : ''}
+          </tr>
+        `).join('');
+      }
+
+      window.startEdit = (id) => { fillEdit(id); UI.activateTab('edit'); };
+      window.startDelete = (id) => { document.getElementById('deleteSelect').value = id; UI.activateTab('delete'); };
+
+      document.getElementById('searchInput').addEventListener('input', renderTable);
+      document.getElementById('statusFilter').addEventListener('change', renderTable);
+
+      if (canEdit) {
+        document.getElementById('editSelect').addEventListener('change', (e) => fillEdit(e.target.value));
+        document.getElementById('addDoctorForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          Store.addDoctor({
+            name: document.getElementById('addName').value,
+            specialty: document.getElementById('addSpecialty').value,
+            phone: document.getElementById('addPhone').value,
+            consultationFee: document.getElementById('addFee').value,
+            status: document.getElementById('addStatus').value
+          });
+          e.target.reset();
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('Doctor added.');
+        });
+
+        document.getElementById('editDoctorForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('editId').value;
+          if (!id) return UI.toast('Select a doctor first.', true);
+          Store.updateDoctor(id, {
+            name: document.getElementById('editName').value,
+            specialty: document.getElementById('editSpecialty').value,
+            phone: document.getElementById('editPhone').value,
+            consultationFee: document.getElementById('editFee').value,
+            status: document.getElementById('editStatus').value
+          });
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('Doctor updated.');
+        });
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+          const id = document.getElementById('deleteSelect').value;
+          if (!id) return UI.toast('Select a doctor to delete.', true);
+          Store.deleteDoctor(id);
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('Doctor deleted.');
+        });
+      }
+
+      refreshDropdowns();
+      renderTable();
+    }
+  </script>
+</body>
+</html>

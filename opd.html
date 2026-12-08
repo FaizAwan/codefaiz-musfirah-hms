@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OPD Consultations — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <div class="mode-tabs no-print">
+          <button type="button" class="mode-tab active" data-tab="search">Search OPD Visits</button>
+          <button type="button" class="mode-tab write-only" data-tab="add">Add OPD Visit</button>
+          <button type="button" class="mode-tab write-only" data-tab="edit">Edit OPD Visit</button>
+          <button type="button" class="mode-tab write-only" data-tab="delete">Delete OPD Visit</button>
+        </div>
+
+        <section class="mode-panel active card" data-panel="search">
+          <div class="card-header">
+            <h2 class="card-title" id="listHeading">OPD Consultations</h2>
+            <button type="button" class="btn btn-peach btn-sm no-print" onclick="window.print()">Print OPD Report</button>
+          </div>
+          <div class="search-bar no-print">
+            <input type="text" id="searchInput" placeholder="Search by OPD ID, patient, doctor, or diagnosis..." />
+            <select id="statusFilter">
+              <option value="">All Statuses</option>
+              <option value="Completed">Completed</option>
+              <option value="Pending">Pending</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>OPD ID</th>
+                  <th>Date</th>
+                  <th>Patient</th>
+                  <th>Doctor</th>
+                  <th>Symptoms &amp; Diagnosis</th>
+                  <th>Prescription</th>
+                  <th>Fee</th>
+                  <th>Status</th>
+                  <th class="write-only no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="opdTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="mode-panel card write-only" data-panel="add">
+          <div class="card-header"><h2 class="card-title">New OPD Consultation</h2></div>
+          <form id="addOpdForm" class="form-grid">
+            <div class="form-group"><label for="addPatient">Patient *</label><select id="addPatient" required></select></div>
+            <div class="form-group"><label for="addDoctor">Doctor *</label><select id="addDoctor" required></select></div>
+            <div class="form-group"><label for="addDate">Visit Date *</label><input type="date" id="addDate" required /></div>
+            <div class="form-group"><label for="addFee">Consultation Fee ($) *</label><input type="number" id="addFee" min="0" step="0.01" required /></div>
+            <div class="form-group"><label for="addSymptoms">Symptoms *</label><input type="text" id="addSymptoms" required /></div>
+            <div class="form-group"><label for="addDiagnosis">Diagnosis *</label><input type="text" id="addDiagnosis" required /></div>
+            <div class="form-group full-width"><label for="addPrescription">Prescription / Advice *</label><textarea id="addPrescription" rows="2" required></textarea></div>
+            <div class="form-group">
+              <label for="addStatus">Status</label>
+              <select id="addStatus"><option value="Completed">Completed</option><option value="Pending">Pending</option></select>
+            </div>
+            <div class="form-actions full-width"><button type="submit" class="btn btn-primary">Save OPD Visit</button></div>
+          </form>
+        </section>
+
+        <section class="mode-panel card write-only" data-panel="edit">
+          <div class="card-header"><h2 class="card-title">Edit OPD Consultation</h2></div>
+          <div class="form-group"><label for="editSelect">Select OPD Record</label><select id="editSelect"></select></div>
+          <form id="editOpdForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-group"><label for="editPatient">Patient *</label><select id="editPatient" required></select></div>
+            <div class="form-group"><label for="editDoctor">Doctor *</label><select id="editDoctor" required></select></div>
+            <div class="form-group"><label for="editDate">Visit Date *</label><input type="date" id="editDate" required /></div>
+            <div class="form-group"><label for="editFee">Consultation Fee ($) *</label><input type="number" id="editFee" min="0" step="0.01" required /></div>
+            <div class="form-group"><label for="editSymptoms">Symptoms *</label><input type="text" id="editSymptoms" required /></div>
+            <div class="form-group"><label for="editDiagnosis">Diagnosis *</label><input type="text" id="editDiagnosis" required /></div>
+            <div class="form-group full-width"><label for="editPrescription">Prescription *</label><textarea id="editPrescription" rows="2" required></textarea></div>
+            <div class="form-group">
+              <label for="editStatus">Status</label>
+              <select id="editStatus"><option value="Completed">Completed</option><option value="Pending">Pending</option></select>
+            </div>
+            <div class="form-actions full-width"><button type="submit" class="btn btn-primary">Update OPD Visit</button></div>
+          </form>
+        </section>
+
+        <section class="mode-panel card write-only" data-panel="delete">
+          <div class="card-header"><h2 class="card-title">Delete OPD Visit</h2></div>
+          <div class="form-group"><label for="deleteSelect">Select OPD Record</label><select id="deleteSelect"></select></div>
+          <button type="button" id="confirmDeleteBtn" class="btn btn-danger">Delete OPD Visit</button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('opd.html', 'OPD Consultations');
+    if (session) {
+      const canEdit = Auth.canWrite('opd', session);
+      if (!canEdit) document.querySelectorAll('.write-only').forEach((el) => el.remove());
+      if (session.role === 'patient') document.getElementById('listHeading').textContent = 'My OPD Visits';
+      UI.setupModeTabs('search');
+
+      function getVisibleOpd() {
+        const all = Store.getAll('opd');
+        return session.role === 'patient' ? all.filter((o) => o.patientId === session.linkedPatientId) : all;
+      }
+
+      function refreshDropdowns() {
+        if (!canEdit) return;
+        const patients = Store.getAll('patients');
+        const doctors = Store.getAll('doctors');
+        const opds = Store.getAll('opd');
+
+        UI.populateSelect(document.getElementById('addPatient'), patients, 'id', (p) => `${p.id} — ${p.name}`);
+        UI.populateSelect(document.getElementById('editPatient'), patients, 'id', (p) => `${p.id} — ${p.name}`);
+        UI.populateSelect(document.getElementById('addDoctor'), doctors, 'id', (d) => `${d.name} ($${d.consultationFee})`);
+        UI.populateSelect(document.getElementById('editDoctor'), doctors, 'id', (d) => `${d.name} ($${d.consultationFee})`);
+        UI.populateSelect(document.getElementById('editSelect'), opds, 'id', (o) => `${o.id} — ${Store.getPatientName(o.patientId)} (${o.visitDate})`);
+        UI.populateSelect(document.getElementById('deleteSelect'), opds, 'id', (o) => `${o.id} — ${Store.getPatientName(o.patientId)} (${o.visitDate})`);
+        document.getElementById('addDate').value = Store.todayISO();
+      }
+
+      function fillEdit(id) {
+        const o = Store.findById('opd', id);
+        if (!o) return;
+        document.getElementById('editSelect').value = o.id;
+        document.getElementById('editId').value = o.id;
+        document.getElementById('editPatient').value = o.patientId;
+        document.getElementById('editDoctor').value = o.doctorId;
+        document.getElementById('editDate').value = o.visitDate;
+        document.getElementById('editFee').value = o.consultationFee;
+        document.getElementById('editSymptoms').value = o.symptoms;
+        document.getElementById('editDiagnosis').value = o.diagnosis;
+        document.getElementById('editPrescription').value = o.prescription;
+        document.getElementById('editStatus').value = o.status;
+      }
+
+      function renderTable() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const st = document.getElementById('statusFilter').value;
+        const rows = getVisibleOpd().filter((o) => {
+          const pName = Store.getPatientName(o.patientId);
+          const dName = Store.getDoctorName(o.doctorId);
+          const txt = [o.id, o.visitDate, pName, dName, o.symptoms, o.diagnosis].join(' ').toLowerCase().includes(q);
+          const sOk = !st || o.status === st;
+          return txt && sOk;
+        });
+
+        const tbody = document.getElementById('opdTableBody');
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="${canEdit ? 9 : 8}">No OPD visits found.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map((o) => `
+          <tr>
+            <td><strong>${UI.escapeHtml(o.id)}</strong></td>
+            <td>${UI.escapeHtml(o.visitDate)}</td>
+            <td>${UI.escapeHtml(Store.getPatientName(o.patientId))}</td>
+            <td>${UI.escapeHtml(Store.getDoctorName(o.doctorId))}</td>
+            <td><strong>${UI.escapeHtml(o.diagnosis)}</strong><br><small style="color:var(--text-muted);">${UI.escapeHtml(o.symptoms)}</small></td>
+            <td>${UI.escapeHtml(o.prescription)}</td>
+            <td>${UI.formatMoney(o.consultationFee)}</td>
+            <td>${UI.statusBadge(o.status)}</td>
+            ${canEdit ? `
+              <td class="no-print">
+                <button type="button" class="btn btn-peach btn-sm" onclick="startEdit('${UI.escapeHtml(o.id)}')">Edit</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="startDelete('${UI.escapeHtml(o.id)}')">Delete</button>
+              </td>
+            ` : ''}
+          </tr>
+        `).join('');
+      }
+
+      window.startEdit = (id) => { fillEdit(id); UI.activateTab('edit'); };
+      window.startDelete = (id) => { document.getElementById('deleteSelect').value = id; UI.activateTab('delete'); };
+
+      document.getElementById('searchInput').addEventListener('input', renderTable);
+      document.getElementById('statusFilter').addEventListener('change', renderTable);
+
+      if (canEdit) {
+        document.getElementById('addDoctor').addEventListener('change', (e) => {
+          const doc = Store.findById('doctors', e.target.value);
+          if (doc) document.getElementById('addFee').value = doc.consultationFee;
+        });
+        document.getElementById('editSelect').addEventListener('change', (e) => fillEdit(e.target.value));
+
+        document.getElementById('addOpdForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          Store.addOpd({
+            patientId: document.getElementById('addPatient').value,
+            doctorId: document.getElementById('addDoctor').value,
+            visitDate: document.getElementById('addDate').value,
+            consultationFee: document.getElementById('addFee').value,
+            symptoms: document.getElementById('addSymptoms').value,
+            diagnosis: document.getElementById('addDiagnosis').value,
+            prescription: document.getElementById('addPrescription').value,
+            status: document.getElementById('addStatus').value
+          });
+          e.target.reset();
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('OPD consultation saved.');
+        });
+
+        document.getElementById('editOpdForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('editId').value;
+          if (!id) return UI.toast('Select an OPD record first.', true);
+          Store.updateOpd(id, {
+            patientId: document.getElementById('editPatient').value,
+            doctorId: document.getElementById('editDoctor').value,
+            visitDate: document.getElementById('editDate').value,
+            consultationFee: document.getElementById('editFee').value,
+            symptoms: document.getElementById('editSymptoms').value,
+            diagnosis: document.getElementById('editDiagnosis').value,
+            prescription: document.getElementById('editPrescription').value,
+            status: document.getElementById('editStatus').value
+          });
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('OPD consultation updated.');
+        });
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+          const id = document.getElementById('deleteSelect').value;
+          if (!id) return UI.toast('Select an OPD record to delete.', true);
+          Store.deleteOpd(id);
+          refreshDropdowns();
+          renderTable();
+          UI.activateTab('search');
+          UI.toast('OPD consultation deleted.');
+        });
+      }
+
+      refreshDropdowns();
+      renderTable();
+    }
+  </script>
+</body>
+</html>

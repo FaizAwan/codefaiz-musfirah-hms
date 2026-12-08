@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wards &amp; Beds — Health Care</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebarMount"></aside>
+    <div class="main-area">
+      <header id="topbarMount"></header>
+      <main class="content-container">
+        <div class="mode-tabs no-print">
+          <button type="button" class="mode-tab active" data-tab="search">Search Wards &amp; Beds</button>
+          <button type="button" class="mode-tab write-only" data-tab="add">Add Ward / Bed</button>
+          <button type="button" class="mode-tab write-only" data-tab="edit">Edit Ward / Bed</button>
+          <button type="button" class="mode-tab write-only" data-tab="delete">Delete Ward / Bed</button>
+        </div>
+
+        <!-- SEARCH & LIVE BED BOARD -->
+        <section class="mode-panel active" data-panel="search">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Live Bed Occupancy Board (1 Bed = Max 1 Patient)</h2>
+              <button type="button" class="btn btn-peach btn-sm no-print" onclick="window.print()">Print Wards &amp; Beds</button>
+            </div>
+            <div class="search-bar no-print">
+              <input type="text" id="searchInput" placeholder="Search ward name, bed code, or occupying patient..." />
+              <select id="bedStatusFilter">
+                <option value="">All Beds</option>
+                <option value="Available">Available Only</option>
+                <option value="Occupied">Occupied Only</option>
+              </select>
+            </div>
+            <div id="bedBoard" class="bed-grid"></div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header"><h3 class="card-title">Wards Table</h3></div>
+              <div class="table-responsive">
+                <table>
+                  <thead><tr><th>Ward ID</th><th>Ward Name</th><th>Type</th><th>Floor</th><th>Daily Rate</th></tr></thead>
+                  <tbody id="wardsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3 class="card-title">Beds Table</h3></div>
+              <div class="table-responsive">
+                <table>
+                  <thead><tr><th>Bed Code</th><th>Ward</th><th>Status</th><th>Current Patient</th></tr></thead>
+                  <tbody id="bedsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ADD WARD & ADD BED -->
+        <section class="mode-panel write-only" data-panel="add">
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Add New Ward</h2></div>
+              <form id="addWardForm">
+                <div class="form-group"><label for="wardName">Ward Name *</label><input type="text" id="wardName" required /></div>
+                <div class="form-group">
+                  <label for="wardType">Ward Type *</label>
+                  <select id="wardType"><option value="General">General</option><option value="Private">Private</option><option value="ICU">ICU</option><option value="Maternity">Maternity</option></select>
+                </div>
+                <div class="form-group"><label for="wardFloor">Floor *</label><input type="text" id="wardFloor" placeholder="e.g. 2nd Floor" required /></div>
+                <div class="form-group"><label for="wardRate">Daily Rate ($) *</label><input type="number" id="wardRate" min="0" step="0.01" required /></div>
+                <button type="submit" class="btn btn-primary">Save Ward</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Add New Bed</h2></div>
+              <form id="addBedForm">
+                <div class="form-group"><label for="bedCode">Bed Code *</label><input type="text" id="bedCode" placeholder="e.g. A-104" required /></div>
+                <div class="form-group"><label for="bedWard">Assign to Ward *</label><select id="bedWard" required></select></div>
+                <button type="submit" class="btn btn-primary">Save Bed</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- EDIT WARD & EDIT BED -->
+        <section class="mode-panel write-only" data-panel="edit">
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Edit Ward</h2></div>
+              <div class="form-group"><label for="editWardSelect">Select Ward</label><select id="editWardSelect"></select></div>
+              <form id="editWardForm">
+                <input type="hidden" id="editWardId" />
+                <div class="form-group"><label for="editWardName">Ward Name *</label><input type="text" id="editWardName" required /></div>
+                <div class="form-group">
+                  <label for="editWardType">Ward Type</label>
+                  <select id="editWardType"><option value="General">General</option><option value="Private">Private</option><option value="ICU">ICU</option><option value="Maternity">Maternity</option></select>
+                </div>
+                <div class="form-group"><label for="editWardFloor">Floor *</label><input type="text" id="editWardFloor" required /></div>
+                <div class="form-group"><label for="editWardRate">Daily Rate ($) *</label><input type="number" id="editWardRate" min="0" step="0.01" required /></div>
+                <button type="submit" class="btn btn-primary">Update Ward</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Edit Bed</h2></div>
+              <div class="form-group"><label for="editBedSelect">Select Bed</label><select id="editBedSelect"></select></div>
+              <form id="editBedForm">
+                <input type="hidden" id="editBedId" />
+                <div class="form-group"><label for="editBedCode">Bed Code *</label><input type="text" id="editBedCode" required /></div>
+                <div class="form-group"><label for="editBedWard">Ward *</label><select id="editBedWard" required></select></div>
+                <div class="form-group">
+                  <label for="editBedStatus">Status (Occupied beds must be freed via Discharge)</label>
+                  <select id="editBedStatus"><option value="Available">Available</option><option value="Occupied">Occupied</option></select>
+                </div>
+                <button type="submit" class="btn btn-primary">Update Bed</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- DELETE WARD & DELETE BED -->
+        <section class="mode-panel write-only" data-panel="delete">
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Delete Ward</h2></div>
+              <p style="color:var(--text-muted);margin-bottom:12px;">Wards with occupied beds cannot be deleted.</p>
+              <div class="form-group"><label for="delWardSelect">Select Ward</label><select id="delWardSelect"></select></div>
+              <button type="button" id="delWardBtn" class="btn btn-danger">Delete Ward</button>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Delete Bed</h2></div>
+              <p style="color:var(--text-muted);margin-bottom:12px;">Occupied beds cannot be deleted until the patient is discharged.</p>
+              <div class="form-group"><label for="delBedSelect">Select Bed</label><select id="delBedSelect"></select></div>
+              <button type="button" id="delBedBtn" class="btn btn-danger">Delete Bed</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    const session = UI.initPage('wards-beds.html', 'Wards & Beds Management');
+    if (session) {
+      const canEdit = Auth.canWrite('wards', session);
+      if (!canEdit) document.querySelectorAll('.write-only').forEach((el) => el.remove());
+      UI.setupModeTabs('search');
+
+      function refreshSelects() {
+        if (!canEdit) return;
+        const wards = Store.getAll('wards');
+        const beds = Store.getAll('beds');
+        UI.populateSelect(document.getElementById('bedWard'), wards, 'id', (w) => `${w.name} ($${w.dailyRate}/day)`);
+        UI.populateSelect(document.getElementById('editWardSelect'), wards, 'id', (w) => `${w.id} — ${w.name}`);
+        UI.populateSelect(document.getElementById('editBedWard'), wards, 'id', (w) => `${w.name}`);
+        UI.populateSelect(document.getElementById('delWardSelect'), wards, 'id', (w) => `${w.id} — ${w.name}`);
+        UI.populateSelect(document.getElementById('editBedSelect'), beds, 'id', (b) => `${b.code} (${Store.getWardName(b.wardId)})`);
+        UI.populateSelect(document.getElementById('delBedSelect'), beds, 'id', (b) => `${b.code} — ${b.status}`);
+      }
+
+      function renderAll() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const st = document.getElementById('bedStatusFilter').value;
+        const wards = Store.getAll('wards');
+        const beds = Store.getAll('beds');
+
+        const filteredBeds = beds.filter((b) => {
+          const wName = Store.getWardName(b.wardId);
+          const pName = b.currentPatientId ? Store.getPatientName(b.currentPatientId) : '';
+          const txt = [b.code, wName, pName, b.status].join(' ').toLowerCase().includes(q);
+          const sOk = !st || b.status === st;
+          return txt && sOk;
+        });
+
+        document.getElementById('bedBoard').innerHTML = filteredBeds.length
+          ? filteredBeds.map((b) => {
+              const ward = Store.findById('wards', b.wardId);
+              const occ = b.status === 'Occupied';
+              return `
+                <div class="bed-tile ${occ ? 'occupied' : 'available'}">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="bed-tile-code">Bed ${UI.escapeHtml(b.code)}</span>
+                    ${UI.statusBadge(b.status)}
+                  </div>
+                  <div class="bed-tile-meta">${UI.escapeHtml(ward ? ward.name : '')} · ${UI.formatMoney(ward ? ward.dailyRate : 0)}/day</div>
+                  <div style="font-size:0.84rem;font-weight:600;color:var(--maroon-900);">
+                    ${occ ? `Patient: ${UI.escapeHtml(Store.getPatientName(b.currentPatientId))}` : 'Ready for admission'}
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : '<p style="color:var(--text-muted);">No matching beds found.</p>';
+
+        const filteredWards = wards.filter((w) => [w.id, w.name, w.type, w.floor].join(' ').toLowerCase().includes(q));
+        document.getElementById('wardsTableBody').innerHTML = filteredWards.map((w) => `
+          <tr>
+            <td><strong>${UI.escapeHtml(w.id)}</strong></td>
+            <td>${UI.escapeHtml(w.name)}</td>
+            <td>${UI.escapeHtml(w.type)}</td>
+            <td>${UI.escapeHtml(w.floor)}</td>
+            <td>${UI.formatMoney(w.dailyRate)}</td>
+          </tr>
+        `).join('');
+
+        document.getElementById('bedsTableBody').innerHTML = filteredBeds.map((b) => `
+          <tr>
+            <td><strong>${UI.escapeHtml(b.code)}</strong></td>
+            <td>${UI.escapeHtml(Store.getWardName(b.wardId))}</td>
+            <td>${UI.statusBadge(b.status)}</td>
+            <td>${b.currentPatientId ? UI.escapeHtml(Store.getPatientName(b.currentPatientId)) : '—'}</td>
+          </tr>
+        `).join('');
+      }
+
+      document.getElementById('searchInput').addEventListener('input', renderAll);
+      document.getElementById('bedStatusFilter').addEventListener('change', renderAll);
+
+      if (canEdit) {
+        document.getElementById('addWardForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          Store.addWard({
+            name: document.getElementById('wardName').value,
+            type: document.getElementById('wardType').value,
+            floor: document.getElementById('wardFloor').value,
+            dailyRate: document.getElementById('wardRate').value
+          });
+          e.target.reset();
+          refreshSelects();
+          renderAll();
+          UI.activateTab('search');
+          UI.toast('Ward added.');
+        });
+
+        document.getElementById('addBedForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          try {
+            Store.addBed({
+              code: document.getElementById('bedCode').value,
+              wardId: document.getElementById('bedWard').value
+            });
+            e.target.reset();
+            refreshSelects();
+            renderAll();
+            UI.activateTab('search');
+            UI.toast('Bed added.');
+          } catch (err) {
+            UI.toast(err.message, true);
+          }
+        });
+
+        document.getElementById('editWardSelect').addEventListener('change', (e) => {
+          const w = Store.findById('wards', e.target.value);
+          if (!w) return;
+          document.getElementById('editWardId').value = w.id;
+          document.getElementById('editWardName').value = w.name;
+          document.getElementById('editWardType').value = w.type;
+          document.getElementById('editWardFloor').value = w.floor;
+          document.getElementById('editWardRate').value = w.dailyRate;
+        });
+
+        document.getElementById('editWardForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('editWardId').value;
+          if (!id) return UI.toast('Select a ward first.', true);
+          Store.updateWard(id, {
+            name: document.getElementById('editWardName').value,
+            type: document.getElementById('editWardType').value,
+            floor: document.getElementById('editWardFloor').value,
+            dailyRate: document.getElementById('editWardRate').value
+          });
+          refreshSelects();
+          renderAll();
+          UI.activateTab('search');
+          UI.toast('Ward updated.');
+        });
+
+        document.getElementById('editBedSelect').addEventListener('change', (e) => {
+          const b = Store.findById('beds', e.target.value);
+          if (!b) return;
+          document.getElementById('editBedId').value = b.id;
+          document.getElementById('editBedCode').value = b.code;
+          document.getElementById('editBedWard').value = b.wardId;
+          document.getElementById('editBedStatus').value = b.status;
+        });
+
+        document.getElementById('editBedForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('editBedId').value;
+          if (!id) return UI.toast('Select a bed first.', true);
+          try {
+            Store.updateBed(id, {
+              code: document.getElementById('editBedCode').value,
+              wardId: document.getElementById('editBedWard').value,
+              status: document.getElementById('editBedStatus').value
+            });
+            refreshSelects();
+            renderAll();
+            UI.activateTab('search');
+            UI.toast('Bed updated.');
+          } catch (err) {
+            UI.toast(err.message, true);
+          }
+        });
+
+        document.getElementById('delWardBtn').addEventListener('click', () => {
+          const id = document.getElementById('delWardSelect').value;
+          if (!id) return UI.toast('Select a ward to delete.', true);
+          try {
+            Store.deleteWard(id);
+            refreshSelects();
+            renderAll();
+            UI.activateTab('search');
+            UI.toast('Ward deleted.');
+          } catch (err) {
+            UI.toast(err.message, true);
+          }
+        });
+
+        document.getElementById('delBedBtn').addEventListener('click', () => {
+          const id = document.getElementById('delBedSelect').value;
+          if (!id) return UI.toast('Select a bed to delete.', true);
+          try {
+            Store.deleteBed(id);
+            refreshSelects();
+            renderAll();
+            UI.activateTab('search');
+            UI.toast('Bed deleted.');
+          } catch (err) {
+            UI.toast(err.message, true);
+          }
+        });
+      }
+
+      refreshSelects();
+      renderAll();
+    }
+  </script>
+</body>
+</html>
